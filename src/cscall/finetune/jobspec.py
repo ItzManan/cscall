@@ -68,7 +68,7 @@ def train_cli_args(args: dict, train_manifest: str, val_manifest: Optional[str],
 
 # Streaming evals replay each clip through the live pipeline. Bump STREAM_PIPELINE when the
 # session's behaviour changes (VAD, agreement, trimming) so old streamed hyps are not reused.
-STREAM_PIPELINE = 1
+STREAM_PIPELINE = 2   # 2: prompt only with trimmed text; keep pauses inside utterances
 STREAM_DEFAULTS = {"chunk_ms": 100, "step_ms": 500, "agreement": 2, "energy_threshold": 200}
 _STREAM_FLAGS = {
     "chunk_ms": "--stream-chunk-ms",

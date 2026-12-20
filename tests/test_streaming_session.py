@@ -537,3 +537,73 @@ def test_tail_survives_when_utterance_ends_right_after_a_trim():
     for t in (1300, 1400, 1500):
         events.extend(session.update(AudioChunk(timestamp_ms=t, duration_ms=100, data=b"", is_speech=False)))
     assert [e.text for e in events if e.type == "final"] == [" ".join(f"w{i}" for i in range(12))]
+
+
+def test_prompt_only_carries_text_whose_audio_was_trimmed_away():
+    # Prompting Whisper with words that are still in the buffer makes it repeat them
+    # (Phase C: "... और camry और camry और camry"). Before any trim the prompt is empty;
+    # after a trim it holds exactly the committed text whose audio was cut.
+    calls = []
+
+    def transcribe_words(audio: bytes, prompt: str):
+        words = _timed_words_for(audio)
+        calls.append((prompt, [w.text.strip() for w in words]))
+        return words
+
+    session = StreamingSession(
+        transcribe=None,
+        transcribe_words=transcribe_words,
+        trim_after_ms=800,
+        step_ms=200,
+        agreement=2,
+        endpoint_detector=EndpointDetector(
+            EndpointConfig(frame_ms=100, min_speech_ms=100, trailing_silence_ms=200)
+        ),
+        decode_ms=5,
+    )
+    for i in range(20):
+        session.update(AudioChunk(timestamp_ms=100 * (i + 1), duration_ms=100,
+                                  data=_indexed_chunk(i), is_speech=True))
+
+    for prompt, heard in calls:
+        prompted = prompt.split()
+        assert not set(prompted) & set(heard), (prompt, heard)   # never prompt with audible words
+        if prompted:   # and the prompt ends right where the buffer starts
+            assert int(prompted[-1][1:]) + 1 == int(heard[0][1:])
+    assert calls[0][0] == ""
+    assert any(p for p, _ in calls)   # trimming did happen, so some decode was prompted
+
+
+def test_quiet_chunks_inside_an_utterance_reach_the_decoder_but_trailing_silence_does_not():
+    # The energy VAD marks quiet consonants and short pauses as non-speech; dropping them
+    # splices words together (Phase C: रेगिस्तान -> "इस तान"). Keep them once speech resumes.
+    seen = []
+
+    def transcribe_words(audio: bytes, prompt: str):
+        seen.append(audio)
+        return _timed_words_for(audio)
+
+    session = StreamingSession(
+        transcribe=None,
+        transcribe_words=transcribe_words,
+        step_ms=10_000,   # only the final decode
+        agreement=2,
+        endpoint_detector=EndpointDetector(
+            EndpointConfig(frame_ms=100, min_speech_ms=100, trailing_silence_ms=300)
+        ),
+        decode_ms=5,
+    )
+    speech = [0, 1, 2]
+    for i in speech:
+        session.update(AudioChunk(100 * (i + 1), 100, _indexed_chunk(i), True))
+    session.update(AudioChunk(400, 100, _indexed_chunk(3), False))   # quiet chunk mid-utterance
+    for i in (4, 5):
+        session.update(AudioChunk(100 * (i + 1), 100, _indexed_chunk(i), True))
+    events = []
+    for i in (6, 7, 8):   # trailing silence -> endpoint
+        events += session.update(AudioChunk(100 * (i + 1), 100, _indexed_chunk(i), False))
+
+    finals = [e.text for e in events if e.type == "final"]
+    assert finals == ["w0 w1 w2 w3 w4 w5"]
+    metrics = next(e.metrics for e in events if e.type == "metrics")
+    assert metrics.audio_ms == 600

@@ -1,0 +1,73 @@
+[eval] 25/555 clips (0 reused), 49s
+[eval] 50/555 clips (0 reused), 81s
+[eval] 75/555 clips (0 reused), 120s
+[eval] 100/555 clips (0 reused), 166s
+[eval] 125/555 clips (0 reused), 218s
+[eval] 150/555 clips (0 reused), 261s
+[eval] 175/555 clips (0 reused), 342s
+[eval] 200/555 clips (0 reused), 389s
+[eval] 225/555 clips (0 reused), 463s
+[eval] 250/555 clips (0 reused), 516s
+[eval] 275/555 clips (0 reused), 557s
+[eval] 300/555 clips (0 reused), 602s
+[eval] 325/555 clips (0 reused), 660s
+[eval] 350/555 clips (0 reused), 701s
+[eval] 375/555 clips (0 reused), 737s
+[eval] 400/555 clips (0 reused), 774s
+[eval] 425/555 clips (0 reused), 832s
+[eval] 450/555 clips (0 reused), 896s
+[eval] 475/555 clips (0 reused), 948s
+[eval] 500/555 clips (0 reused), 1027s
+[eval] 525/555 clips (0 reused), 1088s
+[eval] 550/555 clips (0 reused), 1146s
+[eval] 555/555 clips (0 reused), 1156s
+| Group | WER | CER | N |
+|---|---|---|---|
+| **overall** | 0.299 | 0.165 | 555 |
+| high | 0.355 | 0.196 | 307 |
+| low | 0.302 | 0.186 | 21 |
+| mid | 0.300 | 0.164 | 55 |
+| none | 0.129 | 0.072 | 172 |
+
+JSON:
+{
+  "overall": {
+    "wer": 0.2988071570576541,
+    "cer": 0.16540280801862,
+    "n": 555
+  },
+  "groups": {
+    "none": {
+      "wer": 0.12897196261682242,
+      "cer": 0.07201394943330428,
+      "n": 172
+    },
+    "high": {
+      "wer": 0.35522201375859913,
+      "cer": 0.19639671780235463,
+      "n": 307
+    },
+    "mid": {
+      "wer": 0.3,
+      "cer": 0.16369993642720915,
+      "n": 55
+    },
+    "low": {
+      "wer": 0.3021978021978022,
+      "cer": 0.18636847710330137,
+      "n": 21
+    }
+  },
+  "streaming": {
+    "clips": 555,
+    "first_partial_latency_ms": {
+      "p50": 389.0,
+      "p95": 547.5999999999999
+    },
+    "final_latency_ms": {
+      "p50": 229.0,
+      "p95": 616.8999999999999
+    },
+    "rtf": 0.6963909993177244
+  }
+}

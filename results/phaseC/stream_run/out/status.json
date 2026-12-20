@@ -1,0 +1,12 @@
+{
+  "experiment": "phaseC_stream",
+  "steps": {
+    "install": "ok",
+    "smoke": "ok",
+    "eval_base_stream": "ok",
+    "train_es": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)",
+    "eval_es_stream": "ok"
+  },
+  "description": "Phase C: streaming vs offline WER and latency on the held-out split. Replays each clip through the live pipeline (100 ms chunks, 500 ms step, LocalAgreement-2, 10 s trimming) for whisper-small and the B1 es model (reused from cscall-phaseb1, not retrained); offline numbers come from B1",
+  "done": true
+}

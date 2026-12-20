@@ -79,6 +79,11 @@ class StreamingSession:
         # without it the first word of every utterance is clipped
         self._preroll: deque[AudioChunk] = deque()
         self._preroll_ms = preroll_ms
+        # quiet chunks inside an utterance, appended once speech resumes (dropped if the
+        # utterance ends instead, so trailing silence never reaches the decoder)
+        self._pause: list[AudioChunk] = []
+        # committed text whose audio has been trimmed out of the buffer: the decoder prompt
+        self._prompt_text = ""
 
     def update(self, chunk: AudioChunk) -> list[StreamingEvent]:
         events: list[StreamingEvent] = []
@@ -95,7 +100,12 @@ class StreamingSession:
 
         if not self._in_utterance:
             self._remember_preroll(chunk)
-        elif chunk.is_speech:
+        elif not chunk.is_speech:
+            self._pause.append(chunk)
+        else:
+            for quiet in self._pause:
+                self._append_audio(quiet)
+            self._pause.clear()
             self._append_audio(chunk)
 
             if self._audio_since_decode_ms >= self._step_ms:
@@ -138,13 +148,15 @@ class StreamingSession:
         self._skip_next_decode = False
         self._in_utterance = True
         self._final_text = ""
+        self._prompt_text = ""
+        self._pause.clear()
         self._metrics.mark_utterance_start(timestamp_ms)
 
     def _decode(self, timestamp_ms: int, allow_trim: bool = True) -> tuple[list[StreamingEvent], int]:
         audio = bytes(self._buffer)
         decode_started_at = self._clock() if self._decode_ms is None else None
         if self._transcribe_words is not None:
-            prompt = self._final_text[-self._prompt_chars:]
+            prompt = self._prompt_text[-self._prompt_chars:]
             self._last_words = _merge_punctuation(self._transcribe_words(audio, prompt))
             hypothesis = " ".join(w.text.strip() for w in self._last_words)
         else:
@@ -203,9 +215,10 @@ class StreamingSession:
             return
         del self._buffer[:cut_bytes]
         self._buffer_ms -= cut_ms
-        # the remaining audio starts after the committed words, so agreement restarts;
-        # committed text is kept in _final_text and fed back as the prompt; the
-        # uncommitted tail is remembered in case the utterance ends before the next decode
+        # the remaining audio starts after the committed words, so agreement restarts and
+        # the committed text (exactly what was cut) becomes the prompt; the uncommitted
+        # tail is remembered in case the utterance ends before the next decode
+        self._prompt_text = self._final_text
         self._tail_after_trim = self._agreement.unstable_text
         self._agreement = LocalAgreement(agreement=self._agreement_size)
         self._last_words = []
@@ -248,6 +261,8 @@ class StreamingSession:
         self._skip_next_decode = False
         self._in_utterance = False
         self._final_text = ""
+        self._prompt_text = ""
+        self._pause.clear()
         return events
 
     def _resolve_decode_ms(self, audio: bytes, started_at: float | None) -> int:

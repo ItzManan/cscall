@@ -1,0 +1,13 @@
+{
+  "description": "Phase C2: streaming eval of the B1 es model after two pipeline fixes (prompt only with text whose audio was trimmed; keep quiet chunks inside utterances). Compare with phaseC_stream (0.299) and offline (0.227)",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [],
+  "trainings": [
+    {"name": "es", "offline": false, "streaming": true,
+     "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+              "use_val": true, "num_epochs": 6, "early_stopping_patience": 2}}
+  ]
+}
