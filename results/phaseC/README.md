@@ -61,3 +61,16 @@ hallucinations: "बहुत बहुत", "की की", "क्या क�
 uncommitted tail of each new hypothesis by *counting* committed words; when a later decode
 drops, adds or merges an earlier word, the slice shifts and a committed word is emitted
 again (or a new one is lost). Pipeline v3 finds the committed words' end by aligning them.
+
+## Run 4 (`kaggle/experiments/phaseC4_align.json`, pipeline v3: aligned LocalAgreement)
+
+| es streaming | WER | Δ vs offline 0.227 [95% CI] | vs v2 [paired CI] | clips with a word repeated back-to-back |
+|---|---|---|---|---|
+| offline (reference) | 0.227 | | | 20 |
+| pipeline v2 | 0.251 | +0.024 [+0.016, +0.034] | | 37 |
+| **pipeline v3** | **0.243** | **+0.017** [+0.009, +0.024] | −0.008 [−0.014, −0.003] | 17 |
+
+Aligning instead of counting fixes the stitching repeats (36 clips change: 32 better, 4
+worse; insertions 0.049 → 0.042), with latency unchanged (first text 392 ms p50, final 235 ms
+p50, RTF 0.62). Across the three fixes the streaming penalty went from +0.072 to +0.017 WER,
+and the live server runs the same session code, so it gets them too.

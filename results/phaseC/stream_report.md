@@ -13,6 +13,18 @@ Streaming = each clip replayed through the live pipeline: 100 ms chunks, energy 
 | es, pipeline v2 | 0.227 | 0.251 | +0.024 [+0.016, +0.034] | 0.162 / 0.029 / 0.035 | 0.171 / 0.032 / 0.049 |
 |  ↳ clips split into >1 utterance (4) | 0.268 | 0.310 | | | |
 |  ↳ single-utterance clips (551) | 0.226 | 0.250 | | | |
+| es, v2 + tailcut | 0.227 | 0.252 | +0.025 [+0.016, +0.035] | 0.162 / 0.029 / 0.035 | 0.171 / 0.032 / 0.049 |
+|  ↳ clips split into >1 utterance (4) | 0.268 | 0.310 | | | |
+|  ↳ single-utterance clips (551) | 0.226 | 0.251 | | | |
+| es, v2 + hst 2s | 0.227 | 0.251 | +0.025 [+0.016, +0.035] | 0.162 / 0.029 / 0.035 | 0.171 / 0.032 / 0.049 |
+|  ↳ clips split into >1 utterance (4) | 0.268 | 0.310 | | | |
+|  ↳ single-utterance clips (551) | 0.226 | 0.250 | | | |
+| es, v2 + both | 0.227 | 0.251 | +0.024 [+0.016, +0.034] | 0.162 / 0.029 / 0.035 | 0.171 / 0.032 / 0.049 |
+|  ↳ clips split into >1 utterance (4) | 0.268 | 0.310 | | | |
+|  ↳ single-utterance clips (551) | 0.226 | 0.250 | | | |
+| es, pipeline v3 (aligned) | 0.227 | 0.243 | +0.017 [+0.009, +0.024] | 0.162 / 0.029 / 0.035 | 0.169 / 0.032 / 0.042 |
+|  ↳ clips split into >1 utterance (4) | 0.268 | 0.268 | | | |
+|  ↳ single-utterance clips (551) | 0.226 | 0.243 | | | |
 
 ## Latency and compute (Kaggle T4, per clip)
 
@@ -23,26 +35,30 @@ first partial = speech onset → first text on screen; final = endpoint → fina
 | whisper-small | 460 / 2943 ms | 239 / 2881 ms | 1.43 | 1.01, 3 |
 | es (B1 LoRA) | 389 / 548 ms | 229 / 617 ms | 0.70 | 1.01, 3 |
 | es, pipeline v2 | 388 / 540 ms | 229 / 513 ms | 0.60 | 1.01, 3 |
+| es, v2 + tailcut | 387 / 541 ms | 228 / 507 ms | 0.61 | 1.01, 3 |
+| es, v2 + hst 2s | 390 / 549 ms | 228 / 516 ms | 0.61 | 1.01, 3 |
+| es, v2 + both | 389 / 551 ms | 228 / 514 ms | 0.61 | 1.01, 3 |
+| es, pipeline v3 (aligned) | 392 / 545 ms | 235 / 518 ms | 0.62 | 1.01, 3 |
 
-## Largest remaining streaming regressions (es, pipeline v2)
+## Largest remaining streaming regressions (es, pipeline v3)
 
-* `AD13069` (1 utterance(s))
-  * ref: may be वो सोच रहा है कि वह कैसे रेगिस्तान के अंदर आ गया और अब वो क्या करेगा जिससे वो इस रेगिस्तान से बाहर निकल सके और अपने
-  * offline: maybe वो सोच रहा है कि वो कैसे इस रेगिस्तान के अंदर आ गया और अब वो क्या करेगा जिसे वो इस रेगिस्तान से बहार निकल सगे और अपने
-  * streaming: maybe वो सोच रहा है कि वो कैसी इस इस इस तान के अंदर आ गया और आप वो क्या क्या करेगा इस रेगिस्तान से बहार निकल सके और अपने और आपने रहा है। और आपने रहा है।
-* `AD34039` (1 utterance(s))
-  * ref: important place है हरिद्वार क्योंकि वहां हर की पौड़ी है बहुत सारे मंदिर हैं
-  * offline: important place हरी द्वार क्यों क्यों उद़ह की पुड़ी है बहुत सारे मंदिर है
-  * streaming: important place हरी द्वार क्यों क्यों उद़ह की पुड़ी है बहुत सारे मंदिर है और अगर लिए पुड़ी है।
 * `AD34094` (1 utterance(s))
   * ref: Veer and Diya. Veer बड़े भाई known for his curiosity and Diya छोटी बहन
   * offline: Veer and Diya Veer बड़े भाई known for his curiosity and Diya छोटी बहन admir for her creativity
-  * streaming: We are at Veer बड़े भाई known for his curiosity and Diya छोटी बहन admir for her creative ज़ोटी ज़ोटी ज़ोटी
-* `AD13024` (2 utterance(s))
-  * ref: my hometown is Rohtak Haryana मैं Rohtak से belong करता हूं जो की एक Haryana
-  * offline: My hometown is रहतक हर्याना मैं रहतक से belong करता हूँ जो कि एक हर्याना
-  * streaming: My hometown is रहता क हरियारना बैरोंतक से belong करता हूँ हूँ जो कि एक हारियाना
-* `AD34050` (1 utterance(s))
-  * ref: taste है बहुत अच्छा उसका सबका अच्छा नहीं होता है कुछ-कुछ restaurant कुछ-कुछ hotel बहुत अच्छा बनाते है घर की अच्छी होती है
-  * offline: taste है वह ज्यादा अच्छा उसका यह सब का अच्छा नहीं होता है कुछ-कुछ restaurant कुछ-कुछ hotel बहुत अच्छा बनाते है घर की अच्छी होती है
-  * streaming: taste है वो ज्यादा अच्छा उसका सब का अच्छा नहीं होता -कुछ -कुछ restaurant कुछ -कुछ hotel बहुत बहुत अच्छा बनाते है घर की की अच्छी होती है अच्छी होती है।
+  * streaming: We are at Diya. Veer बड़े भाई known for his curiosity and Diya छोटी बहन admir for her creative ज़ोटी ज़ोटी ज़ोटी
+* `AD13069` (1 utterance(s))
+  * ref: may be वो सोच रहा है कि वह कैसे रेगिस्तान के अंदर आ गया और अब वो क्या करेगा जिससे वो इस रेगिस्तान से बाहर निकल सके और अपने
+  * offline: maybe वो सोच रहा है कि वो कैसे इस रेगिस्तान के अंदर आ गया और अब वो क्या करेगा जिसे वो इस रेगिस्तान से बहार निकल सगे और अपने
+  * streaming: maybe वो सोच रहा है कि वो कैसी इस इस इस तान के अंदर आ गया और अप वो क्या करेगा का जिसे वो इस रेगिस्तान से बाहर निकल सके और अपने
+* `AD31070` (1 utterance(s))
+  * ref: but still अगर वो नहीं भरे होते तब भी मुझे अच्छे लगते है।
+  * offline: but still अजल वो नहीं भारे होते हैं तब भी मुझे अच्छे लगते।
+  * streaming: but still अजल वो नहीं भी पहरे होते तब हैं।
+* `AD26126` (1 utterance(s))
+  * ref: The Wizard welcomed them
+  * offline: the wizard will come
+  * streaming: the wizard will come the wizard will come
+* `AD13020` (1 utterance(s))
+  * ref: और money heist में जो मुझे सबसे अच्छा character लगा वो था professor का
+  * offline: और मनी हीष्ट में जो उन्होंसे इच्छा character लगा वो था professor का
+  * streaming: और मनी हीष्ट में जो उन्होंसे प्रे सब से अच्छा था professor का

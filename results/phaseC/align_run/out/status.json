@@ -1,0 +1,11 @@
+{
+  "experiment": "phaseC4_align",
+  "steps": {
+    "install": "ok",
+    "smoke": "ok",
+    "train_es": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)",
+    "eval_es_stream": "ok"
+  },
+  "description": "Phase C4: streaming the B1 es model with pipeline v3 (LocalAgreement aligns committed words instead of counting them). Compare with v2 (0.251) and offline (0.227)",
+  "done": true
+}
