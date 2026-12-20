@@ -1,0 +1,61 @@
+[eval] 25/555 clips, 7s
+[eval] 50/555 clips, 13s
+[eval] 75/555 clips, 20s
+[eval] 100/555 clips, 26s
+[eval] 125/555 clips, 33s
+[eval] 150/555 clips, 40s
+[eval] 175/555 clips, 48s
+[eval] 200/555 clips, 55s
+[eval] 225/555 clips, 64s
+[eval] 250/555 clips, 70s
+[eval] 275/555 clips, 78s
+[eval] 300/555 clips, 86s
+[eval] 325/555 clips, 92s
+[eval] 350/555 clips, 98s
+[eval] 375/555 clips, 105s
+[eval] 400/555 clips, 111s
+[eval] 425/555 clips, 119s
+[eval] 450/555 clips, 126s
+[eval] 475/555 clips, 134s
+[eval] 500/555 clips, 141s
+[eval] 525/555 clips, 148s
+[eval] 550/555 clips, 155s
+[eval] 555/555 clips, 156s
+| Group | WER | CER | N |
+|---|---|---|---|
+| **overall** | 0.251 | 0.114 | 555 |
+| high | 0.299 | 0.131 | 307 |
+| low | 0.214 | 0.113 | 21 |
+| mid | 0.272 | 0.123 | 55 |
+| none | 0.102 | 0.057 | 172 |
+
+JSON:
+{
+  "overall": {
+    "wer": 0.25089463220675945,
+    "cer": 0.11382235903596366,
+    "n": 555
+  },
+  "groups": {
+    "none": {
+      "wer": 0.10186915887850467,
+      "cer": 0.057367044463818656,
+      "n": 172
+    },
+    "high": {
+      "wer": 0.29893683552220135,
+      "cer": 0.13140682601974074,
+      "n": 307
+    },
+    "mid": {
+      "wer": 0.27241379310344827,
+      "cer": 0.12301335028607756,
+      "n": 55
+    },
+    "low": {
+      "wer": 0.21428571428571427,
+      "cer": 0.11288604898828541,
+      "n": 21
+    }
+  }
+}

@@ -1,0 +1,11 @@
+hiacc at /kaggle/input/datasets/itzmanan/cscall/data/raw/hiacc
+repo ready at /kaggle/working/cscall: ['README.md', 'data', 'pyproject.toml', 'scripts', 'src']
+$ /usr/bin/python3 -m pip install -q -e .[finetune]
+$ /usr/bin/python3 -m pip uninstall -y -q torchao
+$ /usr/bin/python3 -m pip install -q nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+LD_LIBRARY_PATH += /usr/local/lib/python3.13/dist-packages/nvidia/cublas/lib:/usr/local/lib/python3.13/dist-packages/nvidia/cudnn/lib
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/smoke_2.jsonl --model small --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_smoke.jsonl
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --language auto --batch-size 8 --grad-accum 2 --quantization float16 --output-dir /kaggle/working/out/model_holdout
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model small --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_base.jsonl
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/working/out/model_holdout/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_holdout.jsonl
+DONE

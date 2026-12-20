@@ -1,0 +1,30 @@
+{
+  "seed": 0,
+  "held_out_speakers": [
+    "AD13",
+    "AD26",
+    "AD31",
+    "AD34"
+  ],
+  "n_train": 1582,
+  "n_eval": 555,
+  "train_dropped_for_sentence_overlap": 338,
+  "original_train": 2322,
+  "eval_cs_buckets": {
+    "none": 172,
+    "high": 307,
+    "mid": 55,
+    "low": 21
+  },
+  "train_cs_buckets": {
+    "low": 115,
+    "none": 734,
+    "high": 551,
+    "mid": 182
+  },
+  "eval_from_split": {
+    "train": 402,
+    "val": 50,
+    "test": 103
+  }
+}
