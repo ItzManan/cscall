@@ -105,7 +105,10 @@ def train(args: argparse.Namespace) -> None:
     ds = build_dataset(args.manifest, processor, args.limit)
     val_ds = build_dataset(args.val_manifest, processor, args.limit) if args.val_manifest else None
 
-    model = WhisperForConditionalGeneration.from_pretrained(cfg.base_model)
+    # fp32 master weights: recent transformers load a checkpoint in its stored dtype, and
+    # large-v3-turbo is stored in fp16, which breaks fp16 autocast training ("Input type
+    # (float) and bias type (Half)"). Mixed precision still runs the math in fp16.
+    model = WhisperForConditionalGeneration.from_pretrained(cfg.base_model, dtype=torch.float32)
     model.config.forced_decoder_ids = None
     model.generation_config.suppress_tokens = []
     model.config.use_cache = False
