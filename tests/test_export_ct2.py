@@ -29,3 +29,11 @@ def test_tokenizer_copied_so_ct2_dir_loads_offline():
     cmd = build_convert_command("m", "o", "int8")
     i = cmd.index("--copy_files")
     assert "tokenizer.json" in cmd[i + 1:]
+
+
+def test_preprocessor_config_copied_so_mel_bins_match_the_base_model():
+    # large-v3(-turbo) uses 128 mel bins; without preprocessor_config.json faster-whisper
+    # assumes 80 and the exported model produces garbage.
+    cmd = build_convert_command("m", "o", "int8")
+    i = cmd.index("--copy_files")
+    assert "preprocessor_config.json" in cmd[i + 1:]

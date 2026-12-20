@@ -6,6 +6,8 @@ value per setting:
   language, batch_size, grad_accum, quantization      (as in Phase A)
   num_epochs, learning_rate, lora_r, lora_alpha, target_modules
   use_val, early_stopping_patience, spec_augment
+  base_model (HF id, default openai/whisper-small), select_by ("loss" | "wer": which val
+  metric picks the checkpoint and drives early stopping)
 """
 from pathlib import Path
 from typing import Optional
@@ -26,6 +28,8 @@ _FLAGS = {
     "target_modules": "--target-modules",
     "early_stopping_patience": "--early-stopping-patience",
     "spec_augment": "--spec-augment",
+    "base_model": "--base-model",
+    "select_by": "--select-by",
 }
 _NON_FLAG = {"use_val"}
 

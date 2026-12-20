@@ -23,6 +23,7 @@ from transformers import (
 from cscall.finetune.config import FineTuneConfig
 from cscall.finetune.dataset import to_training_records
 from cscall.finetune.export_ct2 import build_convert_command
+from cscall.finetune.val_metrics import make_wer_metric
 from cscall.manifest import load_manifest
 
 
@@ -91,6 +92,7 @@ def train(args: argparse.Namespace) -> None:
             "lora_r": args.lora_r,
             "lora_alpha": args.lora_alpha,
             "target_modules": args.target_modules.split(",") if args.target_modules else None,
+            "base_model": args.base_model,
         }.items() if v is not None
     }
     cfg = dataclasses.replace(FineTuneConfig(), **overrides)
@@ -125,6 +127,7 @@ def train(args: argparse.Namespace) -> None:
     model.print_trainable_parameters()
 
     output_dir = Path(args.output_dir)
+    by_wer = val_ds is not None and args.select_by == "wer"
     train_args = Seq2SeqTrainingArguments(
         output_dir=str(output_dir / "train"),
         per_device_train_batch_size=args.batch_size,
@@ -135,7 +138,9 @@ def train(args: argparse.Namespace) -> None:
         warmup_steps=cfg.warmup_steps,
         fp16=device == "cuda",
         gradient_checkpointing=True,
-        predict_with_generate=False,
+        # selecting by WER means decoding the val set every epoch
+        predict_with_generate=by_wer,
+        generation_max_length=225,
         logging_steps=1 if args.max_steps > 0 else 10,
         # Checkpoints are LoRA weights + optimizer state for them (small). With a val set,
         # evaluate and checkpoint every epoch and keep the best by val loss (plus the
@@ -144,7 +149,7 @@ def train(args: argparse.Namespace) -> None:
         save_strategy="epoch" if (val_ds is not None or args.save_checkpoints) else "no",
         save_total_limit=2 if val_ds is not None else (1 if args.save_checkpoints else None),
         load_best_model_at_end=val_ds is not None,
-        metric_for_best_model="eval_loss" if val_ds is not None else None,
+        metric_for_best_model=("wer" if by_wer else "eval_loss") if val_ds is not None else None,
         greater_is_better=False if val_ds is not None else None,
         per_device_eval_batch_size=args.batch_size,
         remove_unused_columns=False,
@@ -159,6 +164,7 @@ def train(args: argparse.Namespace) -> None:
         eval_dataset=val_ds,
         data_collator=DataCollatorSpeechSeq2SeqWithPadding(processor),
         processing_class=processor,
+        compute_metrics=make_wer_metric(processor.tokenizer) if by_wer else None,
         callbacks=(
             [EarlyStoppingCallback(early_stopping_patience=args.early_stopping_patience)]
             if val_ds is not None and args.early_stopping_patience > 0 else None
@@ -215,6 +221,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--lora-alpha", type=int, default=None)
     parser.add_argument("--target-modules", default=None,
                         help="comma-separated LoRA targets, e.g. q_proj,k_proj,v_proj,out_proj,fc1,fc2")
+    parser.add_argument("--base-model", default=None,
+                        help="HF model id to adapt (default openai/whisper-small)")
+    parser.add_argument("--select-by", choices=["loss", "wer"], default="loss",
+                        help="val metric that picks the best checkpoint and drives early stopping")
     parser.add_argument("--spec-augment", action="store_true",
                         help="enable Whisper SpecAugment (time+frequency masking) during training")
     train(parser.parse_args(argv))

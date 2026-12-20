@@ -75,3 +75,18 @@ def test_streaming_spec_rejects_unknown_keys():
 
     with pytest.raises(ValueError, match="step"):
         stream_spec({"stepms": 1000})
+
+
+def test_base_model_and_wer_selection_map_to_train_flags_and_change_the_fingerprint(tmp_path):
+    train = _manifest(tmp_path, "train.jsonl", "a")
+    val = _manifest(tmp_path, "val.jsonl", "b")
+    args = {**PHASE_A_ARGS, "use_val": True, "base_model": "openai/whisper-large-v3-turbo",
+            "select_by": "wer"}
+    cli = train_cli_args(args, "t.jsonl", "v.jsonl", "out")
+    assert cli[cli.index("--base-model") + 1] == "openai/whisper-large-v3-turbo"
+    assert cli[cli.index("--select-by") + 1] == "wer"
+    es = {**PHASE_A_ARGS, "use_val": True}
+    assert train_fingerprint(train, training_recipe(es, val)) != train_fingerprint(
+        train, training_recipe({**es, "select_by": "wer"}, val))
+    # the default selection metric is not written into the recipe, so B1 fingerprints hold
+    assert "select_by" not in training_recipe(es, val)

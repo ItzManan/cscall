@@ -1,0 +1,16 @@
+{
+  "description": "Phase B2 on the speaker-held-out split: pick checkpoints by val WER instead of val loss (B1: loss and WER disagreed), on whisper-small and on whisper-large-v3-turbo (zero-shot 0.474, best on monolingual clips, wrong script on 101/555)",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [],
+  "trainings": [
+    {"name": "es_wer", "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+                                "use_val": true, "num_epochs": 6, "early_stopping_patience": 2,
+                                "select_by": "wer"}},
+    {"name": "turbo_wer", "args": {"language": "auto", "batch_size": 4, "grad_accum": 4, "quantization": "float16",
+                                   "use_val": true, "num_epochs": 5, "early_stopping_patience": 2,
+                                   "select_by": "wer", "base_model": "openai/whisper-large-v3-turbo"}}
+  ]
+}

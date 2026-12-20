@@ -1,0 +1,13 @@
+{
+  "description": "Phase C: streaming vs offline WER and latency on the held-out split. Replays each clip through the live pipeline (100 ms chunks, 500 ms step, LocalAgreement-2, 10 s trimming) for whisper-small and the B1 es model (reused from cscall-phaseb1, not retrained); offline numbers come from B1",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [{"name": "base", "model": "small", "offline": false, "streaming": true}],
+  "trainings": [
+    {"name": "es", "offline": false, "streaming": true,
+     "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+              "use_val": true, "num_epochs": 6, "early_stopping_patience": 2}}
+  ]
+}

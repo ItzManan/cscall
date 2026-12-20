@@ -24,8 +24,9 @@ def build_convert_command(
         "--output_dir", output_dir,
         "--quantization", quantization,
         # Without tokenizer.json faster-whisper fetches a stock tokenizer from the
-        # HF Hub at load time, so the exported dir would not load offline.
-        "--copy_files", "tokenizer.json",
+        # HF Hub at load time, so the exported dir would not load offline; without
+        # preprocessor_config.json it assumes 80 mel bins (large-v3/turbo use 128).
+        "--copy_files", "tokenizer.json", "preprocessor_config.json",
     ]
     if force:
         cmd.append("--force")
