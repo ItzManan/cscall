@@ -905,9 +905,17 @@ def create_live_app(
             except Exception:
                 pass
         finally:
-            if started and not flushed:
+            if started and not flushed and session is not None:
+                # The client is gone and this task may already be cancelled, so an
+                # awaited to_thread() might never start. Submitting to the executor
+                # happens synchronously, so the session is always finalized.
+                flushed = True
+                pending = asyncio.get_running_loop().run_in_executor(
+                    None, session.flush, audio_ms
+                )
+                pending.add_done_callback(lambda f: f.cancelled() or f.exception())
                 try:
-                    await flush(send_events=False)
+                    await asyncio.shield(pending)
                 except Exception:
                     pass
 

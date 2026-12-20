@@ -4,6 +4,9 @@ Runs kaggle/experiments/<EXPERIMENT>.json:
   * zero_shot: evaluate hub models (e.g. "small", "large-v3-turbo") on eval_manifest
   * trainings: LoRA-train each spec on train_manifest (optionally early-stopped on
     val_manifest), then evaluate it on eval_manifest
+  * per entry: "streaming": true (or {"step_ms": ...}) adds an eval that replays each clip
+    through the live streaming pipeline (hyps_<name>_stream.jsonl, with per-clip latency);
+    "offline": false skips the offline eval
 
 Inputs (mounted read-only under /kaggle/input):
   * itzmanan/cscall       - HiACC audio under data/raw/hiacc
@@ -108,7 +111,9 @@ log(f"code from {code_tar[0] if code_tar else 'extracted dataset'}")
 (REPO / "data/raw").mkdir(parents=True, exist_ok=True)
 os.symlink(hiacc, REPO / "data/raw/hiacc")
 sys.path.insert(0, str(REPO / "src"))
-from cscall.finetune.jobspec import train_cli_args, training_recipe  # noqa: E402  (pure)
+from cscall.finetune.jobspec import (  # noqa: E402  (pure)
+    stream_cli_args, stream_spec, train_cli_args, training_recipe,
+)
 from cscall.finetune.reuse import (  # noqa: E402
     eval_fingerprint, find_hyps, find_latest_checkpoint, find_trained_model,
     train_fingerprint, write_hyps_meta, write_train_fingerprint,
@@ -151,6 +156,9 @@ def smoke() -> None:
     smoke_m.write_text("\n".join(rows) + "\n", encoding="utf-8")
     sh([sys.executable, "-m", "cscall.cli", "baseline", "--manifest", str(smoke_m), *decode_args("small")],
        "smoke.log")
+    if any(e.get("streaming") for e in X.get("zero_shot", []) + X.get("trainings", [])):
+        sh([sys.executable, "-m", "cscall.cli", "baseline", "--manifest", str(smoke_m), *decode_args("small"),
+            *stream_cli_args(stream_spec(True))], "smoke.log")
     if X.get("trainings"):
         spec = max(X["trainings"], key=lambda t: len(t["args"]))["args"]
         cli = train_cli_args(spec, TRAIN_M, VAL_M, str(SCRATCH / "smoke_train"))
@@ -159,9 +167,11 @@ def smoke() -> None:
         shutil.rmtree(SCRATCH / "smoke_train", ignore_errors=True)
 
 
-def evaluate(name: str, model_path: str, model_id: str):
+def evaluate(name: str, model_path: str, model_id: str, streaming: dict | None = None):
+    """streaming: settings from stream_spec() -> replay clips through the live pipeline."""
     n_clips = sum(1 for line in (REPO / EVAL_M).read_text(encoding="utf-8").splitlines() if line.strip())
-    fp = eval_fingerprint(REPO / EVAL_M, model_id, DECODE)
+    decode = {**DECODE, "streaming": streaming} if streaming else DECODE  # offline fp unchanged
+    fp = eval_fingerprint(REPO / EVAL_M, model_id, decode)
     out = OUT / f"hyps_{name}.jsonl"
     prev, complete = find_hyps(INPUT_ROOTS, name, fp)
     if prev:
@@ -170,7 +180,8 @@ def evaluate(name: str, model_path: str, model_id: str):
     if complete:
         return f"reused complete eval from {prev}"
     sh([sys.executable, "-m", "cscall.cli", "baseline", "--manifest", EVAL_M, *decode_args(model_path),
-        "--group-by", "cs_bucket", "--hyps-out", str(out), "--resume"], f"eval_{name}.log")
+        "--group-by", "cs_bucket", "--hyps-out", str(out), "--resume",
+        *(stream_cli_args(streaming) if streaming else [])], f"eval_{name}.log")
     return f"resumed from {prev}" if prev else None
 
 
@@ -198,15 +209,25 @@ def train(name: str, args: dict, model: dict):
     return f"trained fp {fp}" + (f" (resumed from {ck})" if ck else "")
 
 
+def evals(entry: dict, model_path, model_id) -> None:
+    """Offline eval (unless "offline": false), then a streaming one if "streaming" is set.
+    model_path/model_id are callables: a trained model's path is known only after training."""
+    name = entry["name"]
+    if entry.get("offline", True):
+        step(f"eval_{name}", lambda: evaluate(name, model_path(), model_id()))
+    if entry.get("streaming"):
+        settings = stream_spec(entry["streaming"])
+        step(f"eval_{name}_stream", lambda: evaluate(f"{name}_stream", model_path(), model_id(), settings))
+
+
 # ---------------------------------------------------------------- run
 if step("install", install) and step("smoke", smoke):
     for z in X.get("zero_shot", []):
-        step(f"eval_{z['name']}", lambda z=z: evaluate(z["name"], z["model"], z["model"]))
+        evals(z, lambda z=z: z["model"], lambda z=z: z["model"])
     for t in X.get("trainings", []):
         model: dict = {}
         if step(f"train_{t['name']}", lambda t=t, model=model: train(t["name"], t["args"], model)):
-            step(f"eval_{t['name']}",
-                 lambda t=t, model=model: evaluate(t["name"], model["ct2"], f"trained:{model['fingerprint']}"))
+            evals(t, lambda model=model: model["ct2"], lambda model=model: f"trained:{model['fingerprint']}")
 for f in ("split_info.json",):
     src = REPO / Path(EVAL_M).parent / f
     if src.exists():

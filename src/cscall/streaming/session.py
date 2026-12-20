@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
@@ -48,6 +49,7 @@ class StreamingSession:
         transcribe_words: Callable[[bytes, str], list[TimedWord]] | None = None,
         trim_after_ms: int = 10_000,
         prompt_chars: int = 200,
+        preroll_ms: int = 300,
     ):
         if step_ms < 1:
             raise ValueError("step_ms must be at least 1")
@@ -73,6 +75,10 @@ class StreamingSession:
         self._skip_next_decode = False
         self._in_utterance = False
         self._final_text = ""
+        # audio heard before the detector confirms speech onset (it needs min_speech_ms);
+        # without it the first word of every utterance is clipped
+        self._preroll: deque[AudioChunk] = deque()
+        self._preroll_ms = preroll_ms
 
     def update(self, chunk: AudioChunk) -> list[StreamingEvent]:
         events: list[StreamingEvent] = []
@@ -83,12 +89,14 @@ class StreamingSession:
         started = any(event.type == "start" for event in endpoint_events)
         if started:
             self._begin_utterance(chunk.timestamp_ms)
+            for earlier in self._preroll:
+                self._append_audio(earlier)
+            self._preroll.clear()
 
-        if chunk.is_speech and (self._in_utterance or started):
-            self._buffer.extend(chunk.data)
-            self._buffer_ms += chunk.duration_ms
-            self._utterance_audio_ms += chunk.duration_ms
-            self._audio_since_decode_ms += chunk.duration_ms
+        if not self._in_utterance:
+            self._remember_preroll(chunk)
+        elif chunk.is_speech:
+            self._append_audio(chunk)
 
             if self._audio_since_decode_ms >= self._step_ms:
                 if self._skip_next_decode:
@@ -103,6 +111,17 @@ class StreamingSession:
             events.extend(self._finalize(chunk.timestamp_ms))
 
         return events
+
+    def _append_audio(self, chunk: AudioChunk) -> None:
+        self._buffer.extend(chunk.data)
+        self._buffer_ms += chunk.duration_ms
+        self._utterance_audio_ms += chunk.duration_ms
+        self._audio_since_decode_ms += chunk.duration_ms
+
+    def _remember_preroll(self, chunk: AudioChunk) -> None:
+        self._preroll.append(chunk)
+        while sum(c.duration_ms for c in self._preroll) > self._preroll_ms:
+            self._preroll.popleft()
 
     def flush(self, timestamp_ms: int) -> list[StreamingEvent]:
         if not self._in_utterance:

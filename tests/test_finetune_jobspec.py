@@ -53,3 +53,25 @@ def test_unknown_key_is_rejected():
 
     with pytest.raises(ValueError, match="epochs"):
         train_cli_args({**PHASE_A_ARGS, "epochs": 6}, "t", None, "o")
+
+
+def test_streaming_spec_fills_live_defaults_and_maps_to_baseline_flags():
+    from cscall.cli import build_parser
+    from cscall.finetune.jobspec import STREAM_PIPELINE, stream_cli_args, stream_spec
+
+    s = stream_spec(True)
+    assert s == {"chunk_ms": 100, "step_ms": 500, "agreement": 2, "energy_threshold": 200,
+                 "pipeline": STREAM_PIPELINE}
+    assert stream_spec({"step_ms": 1000})["step_ms"] == 1000
+
+    args = build_parser().parse_args(["baseline", "--manifest", "m.jsonl", *stream_cli_args(stream_spec({"step_ms": 1000}))])
+    assert args.streaming and args.step_ms == 1000 and args.stream_chunk_ms == 100
+
+
+def test_streaming_spec_rejects_unknown_keys():
+    import pytest
+
+    from cscall.finetune.jobspec import stream_spec
+
+    with pytest.raises(ValueError, match="step"):
+        stream_spec({"stepms": 1000})

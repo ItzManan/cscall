@@ -97,3 +97,17 @@ def test_run_eval_without_resume_overwrites(tmp_path):
     out.write_text('{"id": "stale", "hyp": "x"}\n', encoding="utf-8")
     run_eval(utts, fake_transcriber, hyps_out=str(out))
     assert "stale" not in out.read_text(encoding="utf-8")
+
+
+def test_transcriber_may_return_extra_per_clip_fields(tmp_path):
+    import json
+    utts = load_manifest("tests/fixtures/mini_manifest.jsonl")
+    out = tmp_path / "hyps.jsonl"
+    run_eval(utts, lambda p: (fake_transcriber(p), {"final_latency_ms": 42}), hyps_out=str(out))
+    rows = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines()]
+    assert all(r["final_latency_ms"] == 42 for r in rows)
+    # resumed rows keep their extra fields
+    calls = []
+    run_eval(utts, lambda p: calls.append(p) or ("x", {}), hyps_out=str(out), resume=True)
+    assert calls == []
+    assert all(json.loads(l)["final_latency_ms"] == 42 for l in out.read_text(encoding="utf-8").splitlines())

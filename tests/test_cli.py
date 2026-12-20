@@ -482,3 +482,47 @@ def test_stream_and_benchmark_reject_nonpositive_numeric_args(argv, flag):
 
     with pytest.raises(SystemExit):
         parser.parse_args(argv)
+
+
+def test_baseline_streaming_flags_default_to_the_live_server_settings():
+    args = build_parser().parse_args(["baseline", "--manifest", "m.jsonl", "--streaming"])
+    assert args.streaming is True
+    assert (args.stream_chunk_ms, args.step_ms, args.agreement, args.energy_threshold) == (100, 500, 2, 200)
+    assert build_parser().parse_args(["baseline", "--manifest", "m.jsonl"]).streaming is False
+
+
+def test_baseline_streaming_runs_clips_through_the_streaming_session(tmp_path, monkeypatch, capsys):
+    import json
+    import wave
+
+    import numpy as np
+
+    from cscall.fusion import TimedWord
+
+    x = np.full(16000, 3000, dtype=np.int16)
+    x[1::2] = -3000
+    wav = tmp_path / "a.wav"
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(x.tobytes())
+    manifest = tmp_path / "m.jsonl"
+    manifest.write_text(json.dumps({"id": "a", "audio_path": str(wav), "text": "namaste duniya"}) + "\n")
+
+    class FakeTranscriber:
+        def __init__(self, **_kw):
+            pass
+
+        def transcribe(self, _path):
+            raise AssertionError("offline path must not be used with --streaming")
+
+        def transcribe_pcm16_words(self, pcm, prompt=""):
+            return [TimedWord(0.0, 0.5, "namaste"), TimedWord(0.5, 1.0, "duniya")]
+
+    monkeypatch.setattr(cli, "WhisperTranscriber", FakeTranscriber)
+    hyps = tmp_path / "h.jsonl"
+    cli.main(["baseline", "--manifest", str(manifest), "--streaming", "--hyps-out", str(hyps)])
+
+    row = json.loads(hyps.read_text())
+    assert row["hyp"] == "namaste duniya"
+    assert row["streaming"]["audio_ms"] == 1000
+    out = capsys.readouterr().out
+    assert '"streaming"' in out and '"final_latency_ms"' in out

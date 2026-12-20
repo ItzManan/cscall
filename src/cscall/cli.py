@@ -13,6 +13,7 @@ from cscall.eval_runner import render_markdown, run_eval
 from cscall.manifest import load_manifest
 from cscall.webapp import SpeakerTranscriptionService, create_server
 from cscall.streaming.audio import WavInfo, is_speech_pcm, validate_pcm_wav
+from cscall.streaming.evaluate import latency_summary, streaming_transcriber
 from cscall.streaming.endpointing import EndpointConfig, EndpointDetector
 from cscall.streaming.metrics import StreamingMetrics, summarize_metrics
 from cscall.streaming.session import AudioChunk, StreamingEvent, StreamingSession
@@ -403,6 +404,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--resume", action="store_true",
         help="reuse clips already in --hyps-out instead of decoding them again",
     )
+    b.add_argument(
+        "--streaming", action="store_true",
+        help="decode each clip through the live streaming pipeline (VAD, endpointing, "
+        "LocalAgreement, buffer trimming) instead of one offline pass",
+    )
+    b.add_argument("--stream-chunk-ms", dest="stream_chunk_ms", type=_positive_int, default=100)
+    b.add_argument("--step-ms", dest="step_ms", type=_positive_int, default=500)
+    b.add_argument("--agreement", type=_positive_int, default=2)
+    b.add_argument("--energy-threshold", dest="energy_threshold", type=_non_negative_int, default=200)
 
     c = sub.add_parser("compare", help="baseline vs fine-tuned WER on a manifest")
     c.add_argument("--manifest", required=True)
@@ -432,10 +442,32 @@ def main(argv: list[str] | None = None) -> None:
             compute_type=args.compute_type,
             language=args.language,
         )
+        transcribe = transcriber.transcribe
+        extras: list[dict] = []
+        if args.streaming:
+            streamed = streaming_transcriber(
+                transcriber.transcribe_pcm16_words,
+                chunk_ms=args.stream_chunk_ms,
+                step_ms=args.step_ms,
+                agreement=args.agreement,
+                energy_threshold=args.energy_threshold,
+            )
+
+            def transcribe(path: str):
+                hyp, extra = streamed(path)
+                extras.append(extra)
+                return hyp, extra
+
         report = run_eval(
-            utts, transcriber.transcribe, group_by=args.group_by,
+            utts, transcribe, group_by=args.group_by,
             hyps_out=args.hyps_out, resume=args.resume,
         )
+        if args.streaming:
+            rows = extras
+            if args.hyps_out:  # includes clips reused by --resume
+                with open(args.hyps_out, encoding="utf-8") as fh:
+                    rows = [json.loads(line) for line in fh if line.strip()]
+            report["streaming"] = latency_summary(rows)
         print(render_markdown(report))
         print("\nJSON:\n" + json.dumps(report, indent=2))
     elif args.command == "compare":

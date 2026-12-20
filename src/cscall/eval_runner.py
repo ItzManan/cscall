@@ -13,7 +13,9 @@ from typing import Callable, Optional
 from cscall.manifest import Utterance
 from cscall.metrics import score
 
-Transcriber = Callable[[str], str]
+# A transcriber returns the hypothesis, or (hypothesis, extra per-clip fields) such as
+# streaming latency; extras are stored in the hyps file next to ref/hyp.
+Transcriber = Callable[[str], "str | tuple[str, dict]"]
 
 # Utterance attributes that make sense as breakdown dimensions.
 GROUPABLE_FIELDS = ("speaker", "lang", "accent", "cs_density", "cs_bucket")
@@ -41,14 +43,15 @@ def run_eval(
         )
     refs = [u.text for u in utterances]
     hyps: list[str] = []
-    done: dict[str, str] = {}
+    done: dict[str, dict] = {}
     if resume and hyps_out:
         try:
             with open(hyps_out, encoding="utf-8") as prev:
                 for line in prev:
                     try:
                         row = json.loads(line)
-                        done[row["id"]] = row["hyp"]
+                        row["hyp"]  # noqa: B018 - must be present
+                        done[row["id"]] = row
                     except (ValueError, KeyError):
                         break  # truncated last line from a killed run
         except FileNotFoundError:
@@ -59,12 +62,12 @@ def run_eval(
     try:
         for i, u in enumerate(utterances, 1):
             if u.id in done:
-                hyp = done[u.id]
+                row = done[u.id]
+                hyp = row["hyp"]
                 reused += 1
             else:
-                hyp = transcribe(u.audio_path)
-            hyps.append(hyp)
-            if fh:
+                result = transcribe(u.audio_path)
+                hyp, extra = result if isinstance(result, tuple) else (result, {})
                 row = {
                     "id": u.id,
                     "audio_path": u.audio_path,
@@ -72,7 +75,10 @@ def run_eval(
                     "cs_bucket": u.cs_bucket,
                     "ref": u.text,
                     "hyp": hyp,
+                    **extra,
                 }
+            hyps.append(hyp)
+            if fh:
                 fh.write(json.dumps(row, ensure_ascii=False) + "\n")
                 fh.flush()
             if progress_every and (i % progress_every == 0 or i == len(utterances)):

@@ -60,3 +60,31 @@ def train_cli_args(args: dict, train_manifest: str, val_manifest: Optional[str],
         else:
             cli += [flag, str(v)]
     return cli
+
+
+# Streaming evals replay each clip through the live pipeline. Bump STREAM_PIPELINE when the
+# session's behaviour changes (VAD, agreement, trimming) so old streamed hyps are not reused.
+STREAM_PIPELINE = 1
+STREAM_DEFAULTS = {"chunk_ms": 100, "step_ms": 500, "agreement": 2, "energy_threshold": 200}
+_STREAM_FLAGS = {
+    "chunk_ms": "--stream-chunk-ms",
+    "step_ms": "--step-ms",
+    "agreement": "--agreement",
+    "energy_threshold": "--energy-threshold",
+}
+
+
+def stream_spec(spec: bool | dict) -> dict:
+    """`"streaming": true` or a dict of overrides -> the full settings (fingerprinted)."""
+    overrides = {} if spec is True else dict(spec)
+    unknown = set(overrides) - set(STREAM_DEFAULTS)
+    if unknown:
+        raise ValueError(f"unknown streaming spec keys: {sorted(unknown)}")
+    return {**STREAM_DEFAULTS, **overrides, "pipeline": STREAM_PIPELINE}
+
+
+def stream_cli_args(settings: dict) -> list[str]:
+    cli = ["--streaming"]
+    for key, flag in _STREAM_FLAGS.items():
+        cli += [flag, str(settings[key])]
+    return cli
