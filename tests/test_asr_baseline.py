@@ -64,3 +64,41 @@ def test_transcribe_words_flattens_lazy_segments_and_skips_bad_words():
             {"language": "hi", "word_timestamps": True},
         )
     ]
+
+
+def test_transcribe_passes_decoded_pcm16_wav_as_float_array(tmp_path):
+    # 16 kHz mono PCM16 wavs are decoded in-process (no PyAV), so eval does not depend
+    # on whichever PyAV build the runtime image ships.
+    import wave
+
+    import numpy as np
+
+    path = tmp_path / "tone.wav"
+    samples = (np.array([0, 16384, -16384, 32767], dtype=np.int16))
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(samples.tobytes())
+
+    model = FakeModel(lambda: iter([SimpleNamespace(text="ok")]))
+    assert build_transcriber(model).transcribe(str(path)) == "ok"
+    audio, kwargs = model.calls[0]
+    assert isinstance(audio, np.ndarray) and audio.dtype == np.float32
+    np.testing.assert_allclose(audio, samples / 32768.0)
+    assert kwargs == {"language": "hi"}
+
+
+def test_non_16k_wav_falls_back_to_path(tmp_path):
+    import wave
+
+    path = tmp_path / "hi_rate.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(44100)
+        w.writeframes(b"\x00\x00" * 10)
+
+    model = FakeModel(lambda: iter([SimpleNamespace(text="ok")]))
+    build_transcriber(model).transcribe(str(path))
+    assert model.calls[0][0] == str(path)

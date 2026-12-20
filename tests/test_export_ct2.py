@@ -23,3 +23,9 @@ def test_invalid_quantization_raises():
     import pytest
     with pytest.raises(ValueError, match="quantization"):
         build_convert_command("m", "o", "float64")
+
+
+def test_tokenizer_copied_so_ct2_dir_loads_offline():
+    cmd = build_convert_command("m", "o", "int8")
+    i = cmd.index("--copy_files")
+    assert "tokenizer.json" in cmd[i + 1:]

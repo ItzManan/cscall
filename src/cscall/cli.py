@@ -395,6 +395,14 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--compute-type", dest="compute_type", default="int8")
     b.add_argument("--device", default="cpu", help="cpu or cuda")
     b.add_argument("--language", default=None)
+    b.add_argument(
+        "--hyps-out", dest="hyps_out", default=None,
+        help="write per-clip ref/hyp JSONL here",
+    )
+    b.add_argument(
+        "--resume", action="store_true",
+        help="reuse clips already in --hyps-out instead of decoding them again",
+    )
 
     c = sub.add_parser("compare", help="baseline vs fine-tuned WER on a manifest")
     c.add_argument("--manifest", required=True)
@@ -424,7 +432,10 @@ def main(argv: list[str] | None = None) -> None:
             compute_type=args.compute_type,
             language=args.language,
         )
-        report = run_eval(utts, transcriber.transcribe, group_by=args.group_by)
+        report = run_eval(
+            utts, transcriber.transcribe, group_by=args.group_by,
+            hyps_out=args.hyps_out, resume=args.resume,
+        )
         print(render_markdown(report))
         print("\nJSON:\n" + json.dumps(report, indent=2))
     elif args.command == "compare":

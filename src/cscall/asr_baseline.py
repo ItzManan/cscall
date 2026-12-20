@@ -1,7 +1,28 @@
 """Baseline ASR using faster-whisper (the only module touching the model runtime)."""
+import wave
+
+import numpy as np
 from faster_whisper import WhisperModel
 
 from cscall.fusion import TimedWord
+
+
+def load_audio(audio_path: str):
+    """Decode a 16 kHz mono PCM16 wav to float32 in [-1, 1]; otherwise return the path.
+
+    faster-whisper decodes paths through PyAV, whose API differs across builds (some
+    runtime images ship one that rejects faster-whisper's arguments). The eval corpora
+    are all 16 kHz mono PCM16, so read those directly and leave anything else
+    (other rates, compressed formats) to faster-whisper.
+    """
+    try:
+        with wave.open(audio_path, "rb") as w:
+            if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (16000, 1, 2):
+                return audio_path
+            frames = w.readframes(w.getnframes())
+    except (wave.Error, EOFError, OSError):
+        return audio_path
+    return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
 
 
 class WhisperTranscriber:
@@ -18,7 +39,9 @@ class WhisperTranscriber:
         self._language = language
 
     def transcribe(self, audio_path: str) -> str:
-        segments, _info = self._model.transcribe(audio_path, language=self._language)
+        segments, _info = self._model.transcribe(
+            load_audio(audio_path), language=self._language
+        )
         return " ".join(seg.text.strip() for seg in segments).strip()
 
     def transcribe_words(self, audio_path: str) -> list[TimedWord]:
