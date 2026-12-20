@@ -1,10 +1,8 @@
 import asyncio
 import json
 from pathlib import Path
-import tempfile
 import threading
 from textwrap import dedent
-import wave
 
 from cscall.asr_baseline import WhisperTranscriber
 from cscall.streaming.audio import is_speech_pcm
@@ -459,7 +457,8 @@ def _live_index_html() -> str:
                   }
 
                   if (payload.type === "stable") {
-                    state.stableText += payload.text || "";
+                    const piece = payload.text || "";
+                    state.stableText = state.stableText && piece ? `${state.stableText} ${piece}` : state.stableText + piece;
                     stableTailElement.textContent = state.stableText;
                     return;
                   }
@@ -733,34 +732,15 @@ def serialize_event(event: StreamingEvent) -> dict[str, object]:
 
 
 class _PCMTranscriptionAdapter:
+    """Serialises decodes on the shared model; PCM goes to Whisper in memory."""
+
     def __init__(self, transcriber: WhisperTranscriber):
         self._transcriber = transcriber
         self._lock = threading.Lock()
 
     def transcribe(self, pcm_data: bytes) -> str:
-        temp_path: Path | None = None
-        handle = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-        try:
-            temp_path = Path(handle.name)
-            handle.close()
-            with wave.open(str(temp_path), "wb") as wav:
-                wav.setnchannels(1)
-                wav.setsampwidth(2)
-                wav.setframerate(SAMPLE_RATE)
-                wav.writeframes(pcm_data)
-
-            with self._lock:
-                return self._transcriber.transcribe(str(temp_path))
-        finally:
-            try:
-                handle.close()
-            except Exception:
-                pass
-            if temp_path is not None:
-                try:
-                    temp_path.unlink()
-                except FileNotFoundError:
-                    pass
+        with self._lock:
+            return self._transcriber.transcribe_pcm16(pcm_data)
 
 
 def create_live_app(

@@ -102,3 +102,14 @@ def test_non_16k_wav_falls_back_to_path(tmp_path):
     model = FakeModel(lambda: iter([SimpleNamespace(text="ok")]))
     build_transcriber(model).transcribe(str(path))
     assert model.calls[0][0] == str(path)
+
+
+def test_transcribe_pcm16_converts_bytes_to_float_audio():
+    import numpy as np
+
+    samples = np.array([0, 16384, -32768], dtype=np.int16)
+    model = FakeModel(lambda: iter([SimpleNamespace(text=" hi ")]))
+    assert build_transcriber(model).transcribe_pcm16(samples.tobytes()) == "hi"
+    audio, kwargs = model.calls[0]
+    np.testing.assert_allclose(audio, samples / 32768.0)
+    assert audio.dtype == np.float32 and kwargs == {"language": "hi"}

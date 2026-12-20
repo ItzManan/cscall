@@ -183,6 +183,9 @@ class StreamingSession:
 
 
 def _append_text(existing: str, addition: str) -> str:
+    """Join word-level commits with a single space."""
     if not addition:
         return existing
-    return f"{existing}{addition}"
+    if not existing:
+        return addition
+    return f"{existing} {addition}"

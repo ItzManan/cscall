@@ -81,15 +81,20 @@ def test_streaming_session_emits_partial_stable_final_and_metrics_in_order():
     for chunk in chunks:
         events.extend(session.update(chunk))
 
-    assert _collect_types(events) == ["partial", "stable", "partial", "final", "metrics"]
-    assert [event.text for event in events[:4]] == [
+    # word-level agreement: "hello" commits once two decodes agree; the cut-off last
+    # word ("wor") is held back, so no half-word is ever committed
+    assert _collect_types(events) == [
+        "partial", "stable", "partial", "partial", "final", "metrics"
+    ]
+    assert [event.text for event in events[:5]] == [
         "hello wor",
-        "hello wor",
-        "ld",
+        "hello",
+        "wor",
+        "world",
         "hello world",
     ]
-    assert events[4].metrics.audio_ms > 0
-    assert events[4].metrics.decode_ms > 0
+    assert events[5].metrics.audio_ms > 0
+    assert events[5].metrics.decode_ms > 0
 
 
 def test_streaming_session_decodes_only_on_step_boundaries():
@@ -342,7 +347,7 @@ def test_streaming_session_first_partial_includes_decode_completion_time():
 
 def test_streaming_session_final_latency_includes_endpoint_decode_time():
     def transcribe(_audio: bytes) -> str:
-        return "done"
+        return "all done"
 
     session = StreamingSession(
         transcribe=transcribe,
@@ -396,7 +401,7 @@ def test_streaming_session_decodes_short_utterance_at_endpoint():
 
 def test_streaming_session_final_includes_already_stable_text():
     def transcribe(_audio: bytes) -> str:
-        return "done"
+        return "all done"
 
     session = StreamingSession(
         transcribe=transcribe,
@@ -416,8 +421,8 @@ def test_streaming_session_final_includes_already_stable_text():
     ]:
         events.extend(session.update(chunk))
 
-    assert [event.text for event in events if event.type == "stable"] == ["done"]
-    assert [event.text for event in events if event.type == "final"] == ["done"]
+    assert [event.text for event in events if event.type == "stable"] == ["all"]
+    assert [event.text for event in events if event.type == "final"] == ["all done"]
 
 
 def test_streaming_session_measures_decode_time_by_default():

@@ -44,6 +44,12 @@ class WhisperTranscriber:
         )
         return " ".join(seg.text.strip() for seg in segments).strip()
 
+    def transcribe_pcm16(self, pcm: bytes) -> str:
+        """Transcribe raw 16 kHz mono 16-bit PCM (e.g. a live stream buffer) in memory."""
+        audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+        segments, _info = self._model.transcribe(audio, language=self._language)
+        return " ".join(seg.text.strip() for seg in segments).strip()
+
     def transcribe_words(self, audio_path: str) -> list[TimedWord]:
         segments, _info = self._model.transcribe(
             audio_path,

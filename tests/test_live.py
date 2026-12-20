@@ -78,29 +78,27 @@ def test_serialize_event_renders_text_and_metrics_payloads():
     }
 
 
-def test_pcm_adapter_writes_16k_mono_wav_and_cleans_up_on_error(tmp_path: Path):
+def test_pcm_adapter_passes_pcm_straight_to_the_transcriber_without_temp_files(tmp_path: Path, monkeypatch):
+    import tempfile
+
     import cscall.live as live
 
     pcm = (1234).to_bytes(2, "little", signed=True) * 160
-    seen_path: Path | None = None
+    seen: list[bytes] = []
 
     class InspectingTranscriber:
-        def transcribe(self, path: str) -> str:
-            nonlocal seen_path
-            seen_path = Path(path)
-            with wave.open(path, "rb") as wav:
-                assert wav.getframerate() == live.SAMPLE_RATE
-                assert wav.getnchannels() == 1
-                assert wav.getsampwidth() == 2
-            raise RuntimeError("boom")
+        def transcribe_pcm16(self, data: bytes) -> str:
+            seen.append(data)
+            return "ok"
 
+    def no_temp_files(*_a, **_k):
+        raise AssertionError("live decode must not write temp files")
+
+    monkeypatch.setattr(tempfile, "NamedTemporaryFile", no_temp_files)
     adapter = live._PCMTranscriptionAdapter(InspectingTranscriber())
 
-    with pytest.raises(RuntimeError, match="boom"):
-        adapter.transcribe(pcm)
-
-    assert seen_path is not None
-    assert not seen_path.exists()
+    assert adapter.transcribe(pcm) == "ok"
+    assert seen == [pcm]
 
 
 def _make_client(app):
