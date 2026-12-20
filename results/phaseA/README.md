@@ -26,7 +26,7 @@
 | `hyps_{base,colab,kaggle}.jsonl` | per-clip ref + hypothesis for the 664 official test clips |
 | `analyze.py` | strict + loose WER, leakage subsets, speaker-bootstrap CIs, script census |
 | `phaseA_report.md` | output of `analyze.py` |
-| `holdout_run/` | Kaggle T4 run of `kaggle/holdout_job.py`: logs, per-clip hyps, split info |
+| `holdout_run/` | Kaggle T4 run of `kaggle/job.py` (experiment `phaseA_holdout`): logs, per-clip hyps, split info |
 | `holdout_report.md` | base vs held-out-trained model on unseen speakers + sentences |
 
 ## Reproduce
@@ -35,7 +35,7 @@
 python scripts/make_speaker_holdout.py          # writes data/manifests/holdout/ (seed 0, 4 speakers)
 ./results/phaseA/run_evals.sh                   # official test set, needs data + output_model/
 uv run python results/phaseA/analyze.py         # -> phaseA_report.md
-# held-out retrain + eval runs on Kaggle: see kaggle/holdout_job.py docstring
+# held-out retrain + eval runs on Kaggle: see kaggle/job.py with EXPERIMENT = "phaseA_holdout"
 ```
 
 "Loose" WER folds romanized-Hindi spelling variants (vowel length, nasalisation,

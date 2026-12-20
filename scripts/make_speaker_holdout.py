@@ -7,7 +7,7 @@ and any training clip whose sentence matches an eval sentence (exact or >=0.9 ch
 similarity) is dropped, so the eval set is new voices AND new sentences.
 
 Usage: python scripts/make_speaker_holdout.py [--n-speakers 4] [--seed 0] [--out-dir data/manifests/holdout]
-Writes train.jsonl, eval.jsonl, split_info.json.
+Writes train.jsonl, val.jsonl (early stopping), eval.jsonl, split_info.json.
 """
 import argparse
 import difflib
@@ -31,7 +31,7 @@ def similar(a: str, b: str, thr: float = 0.9) -> bool:
     return m.quick_ratio() >= thr and m.ratio() >= thr
 
 
-def build(manifest_dir: Path, n_speakers: int, seed: int) -> tuple[list[dict], list[dict], dict]:
+def build(manifest_dir: Path, n_speakers: int, seed: int) -> tuple[list[dict], list[dict], list[dict], dict]:
     rows = {s: [json.loads(l) for l in (manifest_dir / f"codeswitch_{s}.jsonl").open(encoding="utf-8")] for s in SPLITS}
     speakers = sorted({r["speaker"] for s in SPLITS for r in rows[s]})
     held = sorted(random.Random(seed).sample(speakers, n_speakers))
@@ -48,18 +48,31 @@ def build(manifest_dir: Path, n_speakers: int, seed: int) -> tuple[list[dict], l
         else:
             train_rows.append(r)
 
+    # Validation for early stopping: kept speakers' original val clips, minus any whose
+    # sentence is in train (would flatter val loss) or in eval (would leak eval text).
+    train_keys = {text_key(r["text"]) for r in train_rows}
+    val_rows = []
+    for r in rows["val"]:
+        if r["speaker"] in held:
+            continue
+        k = text_key(r["text"])
+        if k in train_keys or k in eval_keys or any(similar(k, e) for e in eval_keys | train_keys):
+            continue
+        val_rows.append(r)
+
     info = {
         "seed": seed,
         "held_out_speakers": held,
         "n_train": len(train_rows),
         "n_eval": len(eval_rows),
+        "n_val": len(val_rows),
         "train_dropped_for_sentence_overlap": dropped,
         "original_train": len(rows["train"]),
         "eval_cs_buckets": dict(Counter(r["cs_bucket"] for r in eval_rows)),
         "train_cs_buckets": dict(Counter(r["cs_bucket"] for r in train_rows)),
         "eval_from_split": dict(Counter(s for s in SPLITS for r in rows[s] if r["speaker"] in held)),
     }
-    return train_rows, eval_rows, info
+    return train_rows, val_rows, eval_rows, info
 
 
 def main() -> None:
@@ -69,10 +82,10 @@ def main() -> None:
     ap.add_argument("--n-speakers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
-    train_rows, eval_rows, info = build(Path(a.manifest_dir), a.n_speakers, a.seed)
+    train_rows, val_rows, eval_rows, info = build(Path(a.manifest_dir), a.n_speakers, a.seed)
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    for name, rs in (("train", train_rows), ("eval", eval_rows)):
+    for name, rs in (("train", train_rows), ("val", val_rows), ("eval", eval_rows)):
         with (out / f"{name}.jsonl").open("w", encoding="utf-8") as fh:
             for r in rs:
                 fh.write(json.dumps(r, ensure_ascii=False) + "\n")

@@ -1,0 +1,10 @@
+{
+  "description": "Phase A: kaggle-auto recipe retrained with 4 speakers (and their sentences) held out",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [{"name": "base", "model": "small"}],
+  "trainings": [
+    {"name": "holdout", "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16"}}
+  ]
+}

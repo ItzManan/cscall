@@ -1,0 +1,20 @@
+{
+  "description": "Phase B1 on the speaker-held-out split: early stopping on val, wider LoRA, SpecAugment; large-v3-turbo zero-shot for reference",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [{"name": "turbo", "model": "large-v3-turbo"}],
+  "trainings": [
+    {"name": "es", "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+                            "use_val": true, "num_epochs": 6, "early_stopping_patience": 2}},
+    {"name": "wide_es", "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+                                 "use_val": true, "num_epochs": 6, "early_stopping_patience": 2,
+                                 "target_modules": ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"],
+                                 "learning_rate": 5e-4}},
+    {"name": "wide_es_specaug", "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+                                         "use_val": true, "num_epochs": 6, "early_stopping_patience": 2,
+                                         "target_modules": ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"],
+                                         "learning_rate": 5e-4, "spec_augment": true}}
+  ]
+}

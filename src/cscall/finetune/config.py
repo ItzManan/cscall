@@ -24,3 +24,13 @@ class FineTuneConfig:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def recipe_for(overrides: dict) -> dict:
+    """Full training recipe: FineTuneConfig defaults with overrides applied, plus any
+    extra (non-config) keys such as quantization or val_manifest.
+
+    This is what a trained model is fingerprinted by (see finetune/reuse.py), so two
+    jobs that would train identically produce the same recipe.
+    """
+    return {**FineTuneConfig().to_dict(), **overrides}

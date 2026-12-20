@@ -1,5 +1,7 @@
 """Local Whisper LoRA fine-tuning entrypoint."""
 import argparse
+import dataclasses
+import json
 import shutil
 import subprocess
 import sys
@@ -11,6 +13,7 @@ import torch
 from datasets import Audio, Dataset
 from peft import LoraConfig, get_peft_model
 from transformers import (
+    EarlyStoppingCallback,
     Seq2SeqTrainer,
     Seq2SeqTrainingArguments,
     WhisperForConditionalGeneration,
@@ -81,18 +84,34 @@ def build_dataset(manifest: str, processor: WhisperProcessor, limit: int | None)
 
 
 def train(args: argparse.Namespace) -> None:
-    cfg = FineTuneConfig()
+    overrides = {
+        k: v for k, v in {
+            "num_epochs": args.epochs,
+            "learning_rate": args.lr,
+            "lora_r": args.lora_r,
+            "lora_alpha": args.lora_alpha,
+            "target_modules": args.target_modules.split(",") if args.target_modules else None,
+        }.items() if v is not None
+    }
+    cfg = dataclasses.replace(FineTuneConfig(), **overrides)
+    print("Config:", json.dumps(cfg.to_dict()))
     device = _device()
     processor_kwargs = {"task": cfg.task}
     if args.language not in {"auto", "none", ""}:
         processor_kwargs["language"] = args.language
     processor = WhisperProcessor.from_pretrained(cfg.base_model, **processor_kwargs)
     ds = build_dataset(args.manifest, processor, args.limit)
+    val_ds = build_dataset(args.val_manifest, processor, args.limit) if args.val_manifest else None
 
     model = WhisperForConditionalGeneration.from_pretrained(cfg.base_model)
     model.config.forced_decoder_ids = None
     model.generation_config.suppress_tokens = []
     model.config.use_cache = False
+    if args.spec_augment:
+        # Whisper's built-in SpecAugment (train mode only): time + frequency masking.
+        model.config.apply_spec_augment = True
+        model.config.mask_time_prob = 0.05
+        model.config.mask_feature_prob = 0.05
     model = get_peft_model(
         model,
         LoraConfig(
@@ -118,10 +137,16 @@ def train(args: argparse.Namespace) -> None:
         gradient_checkpointing=True,
         predict_with_generate=False,
         logging_steps=1 if args.max_steps > 0 else 10,
-        # Checkpoints are LoRA weights + optimizer state for them (small), so keep the
-        # latest one per epoch: a killed cloud run can then resume instead of restarting.
-        save_strategy="epoch" if args.save_checkpoints else "no",
-        save_total_limit=1 if args.save_checkpoints else None,
+        # Checkpoints are LoRA weights + optimizer state for them (small). With a val set,
+        # evaluate and checkpoint every epoch and keep the best by val loss (plus the
+        # latest, for resuming); otherwise keep just the latest if asked.
+        eval_strategy="epoch" if val_ds is not None else "no",
+        save_strategy="epoch" if (val_ds is not None or args.save_checkpoints) else "no",
+        save_total_limit=2 if val_ds is not None else (1 if args.save_checkpoints else None),
+        load_best_model_at_end=val_ds is not None,
+        metric_for_best_model="eval_loss" if val_ds is not None else None,
+        greater_is_better=False if val_ds is not None else None,
+        per_device_eval_batch_size=args.batch_size,
         remove_unused_columns=False,
         label_names=["labels"],
         report_to="none",
@@ -131,13 +156,26 @@ def train(args: argparse.Namespace) -> None:
         model=model,
         args=train_args,
         train_dataset=ds,
+        eval_dataset=val_ds,
         data_collator=DataCollatorSpeechSeq2SeqWithPadding(processor),
         processing_class=processor,
+        callbacks=(
+            [EarlyStoppingCallback(early_stopping_patience=args.early_stopping_patience)]
+            if val_ds is not None and args.early_stopping_patience > 0 else None
+        ),
     )
     print(f"Training on {device} with {len(ds)} examples")
     if args.resume_from_checkpoint:
         print(f"Resuming from {args.resume_from_checkpoint}")
     trainer.train(resume_from_checkpoint=args.resume_from_checkpoint)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "train_history.json").write_text(json.dumps({
+        "config": cfg.to_dict(),
+        "best_checkpoint": trainer.state.best_model_checkpoint,
+        "best_metric": trainer.state.best_metric,
+        "epochs_run": trainer.state.epoch,
+        "log_history": trainer.state.log_history,
+    }, indent=2) + "\n", encoding="utf-8")
 
     merged_dir = output_dir / "merged"
     merged = model.merge_and_unload()
@@ -167,6 +205,18 @@ def main(argv: list[str] | None = None) -> None:
                         help="save a resumable checkpoint each epoch (latest only)")
     parser.add_argument("--resume-from-checkpoint", default=None,
                         help="trainer checkpoint dir to continue from")
+    parser.add_argument("--val-manifest", default=None,
+                        help="validation manifest: eval each epoch, keep best by val loss")
+    parser.add_argument("--early-stopping-patience", type=int, default=0,
+                        help="stop after N epochs without val-loss improvement (needs --val-manifest)")
+    parser.add_argument("--epochs", type=float, default=None)
+    parser.add_argument("--lr", type=float, default=None)
+    parser.add_argument("--lora-r", type=int, default=None)
+    parser.add_argument("--lora-alpha", type=int, default=None)
+    parser.add_argument("--target-modules", default=None,
+                        help="comma-separated LoRA targets, e.g. q_proj,k_proj,v_proj,out_proj,fc1,fc2")
+    parser.add_argument("--spec-augment", action="store_true",
+                        help="enable Whisper SpecAugment (time+frequency masking) during training")
     train(parser.parse_args(argv))
 
 
