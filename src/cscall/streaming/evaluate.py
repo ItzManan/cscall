@@ -29,12 +29,14 @@ def stream_pcm(
     agreement: int = 2,
     energy_threshold: int = 200,
     trim_after_ms: int = 10_000,
+    drop_words_after_audio: bool = False,
 ) -> tuple[str, list[StreamingMetrics]]:
     """16 kHz mono PCM16 in; (joined final text, per-utterance metrics) out."""
     session = StreamingSession(
         transcribe=None,
         transcribe_words=transcribe_words,
         trim_after_ms=trim_after_ms,
+        drop_words_after_audio=drop_words_after_audio,
         step_ms=step_ms,
         agreement=agreement,
         endpoint_detector=EndpointDetector(EndpointConfig(frame_ms=chunk_ms)),

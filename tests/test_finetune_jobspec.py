@@ -61,6 +61,7 @@ def test_streaming_spec_fills_live_defaults_and_maps_to_baseline_flags():
 
     s = stream_spec(True)
     assert s == {"chunk_ms": 100, "step_ms": 500, "agreement": 2, "energy_threshold": 200,
+                 "drop_words_after_audio": False, "hallucination_silence_threshold": None,
                  "pipeline": STREAM_PIPELINE}
     assert stream_spec({"step_ms": 1000})["step_ms"] == 1000
 
@@ -90,3 +91,25 @@ def test_base_model_and_wer_selection_map_to_train_flags_and_change_the_fingerpr
         train, training_recipe({**es, "select_by": "wer"}, val))
     # the default selection metric is not written into the recipe, so B1 fingerprints hold
     assert "select_by" not in training_recipe(es, val)
+
+
+def test_streaming_variants_get_their_own_names_settings_and_flags():
+    from cscall.cli import build_parser
+    from cscall.finetune.jobspec import stream_cli_args, stream_variants
+
+    variants = stream_variants([
+        True,
+        {"tag": "tailcut", "drop_words_after_audio": True},
+        {"tag": "hst", "hallucination_silence_threshold": 2.0},
+    ])
+    assert [suffix for suffix, _ in variants] == ["stream", "stream_tailcut", "stream_hst"]
+    settings = dict(variants)
+    assert settings["stream"]["drop_words_after_audio"] is False
+    assert settings["stream"]["hallucination_silence_threshold"] is None
+    assert len({json.dumps(s, sort_keys=True) for s in settings.values()}) == 3   # distinct fingerprints
+
+    args = build_parser().parse_args(["baseline", "--manifest", "m", *stream_cli_args(settings["stream_tailcut"])])
+    assert args.drop_words_after_audio is True and args.hallucination_silence_threshold is None
+    args = build_parser().parse_args(["baseline", "--manifest", "m", *stream_cli_args(settings["stream_hst"])])
+    assert args.drop_words_after_audio is False and args.hallucination_silence_threshold == 2.0
+    assert stream_variants({"step_ms": 1000})[0][0] == "stream"   # a single spec still works

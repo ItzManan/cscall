@@ -4,7 +4,7 @@ Runs kaggle/experiments/<EXPERIMENT>.json:
   * zero_shot: evaluate hub models (e.g. "small", "large-v3-turbo") on eval_manifest
   * trainings: LoRA-train each spec on train_manifest (optionally early-stopped on
     val_manifest), then evaluate it on eval_manifest
-  * per entry: "streaming": true (or {"step_ms": ...}) adds an eval that replays each clip
+  * per entry: "streaming": true (or {"step_ms": ...}, or a list of tagged variants) adds an eval that replays each clip
     through the live streaming pipeline (hyps_<name>_stream.jsonl, with per-clip latency);
     "offline": false skips the offline eval
 
@@ -112,7 +112,7 @@ log(f"code from {code_tar[0] if code_tar else 'extracted dataset'}")
 os.symlink(hiacc, REPO / "data/raw/hiacc")
 sys.path.insert(0, str(REPO / "src"))
 from cscall.finetune.jobspec import (  # noqa: E402  (pure)
-    stream_cli_args, stream_spec, train_cli_args, training_recipe,
+    stream_cli_args, stream_spec, stream_variants, train_cli_args, training_recipe,
 )
 from cscall.finetune.reuse import (  # noqa: E402
     eval_fingerprint, find_hyps, find_latest_checkpoint, find_trained_model,
@@ -215,9 +215,9 @@ def evals(entry: dict, model_path, model_id) -> None:
     name = entry["name"]
     if entry.get("offline", True):
         step(f"eval_{name}", lambda: evaluate(name, model_path(), model_id()))
-    if entry.get("streaming"):
-        settings = stream_spec(entry["streaming"])
-        step(f"eval_{name}_stream", lambda: evaluate(f"{name}_stream", model_path(), model_id(), settings))
+    for suffix, settings in stream_variants(entry.get("streaming") or []):
+        step(f"eval_{name}_{suffix}",
+             lambda suffix=suffix, settings=settings: evaluate(f"{name}_{suffix}", model_path(), model_id(), settings))
 
 
 # ---------------------------------------------------------------- run

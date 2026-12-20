@@ -69,12 +69,15 @@ def train_cli_args(args: dict, train_manifest: str, val_manifest: Optional[str],
 # Streaming evals replay each clip through the live pipeline. Bump STREAM_PIPELINE when the
 # session's behaviour changes (VAD, agreement, trimming) so old streamed hyps are not reused.
 STREAM_PIPELINE = 2   # 2: prompt only with trimmed text; keep pauses inside utterances
-STREAM_DEFAULTS = {"chunk_ms": 100, "step_ms": 500, "agreement": 2, "energy_threshold": 200}
+STREAM_DEFAULTS = {"chunk_ms": 100, "step_ms": 500, "agreement": 2, "energy_threshold": 200,
+                   "drop_words_after_audio": False, "hallucination_silence_threshold": None}
 _STREAM_FLAGS = {
     "chunk_ms": "--stream-chunk-ms",
     "step_ms": "--step-ms",
     "agreement": "--agreement",
     "energy_threshold": "--energy-threshold",
+    "drop_words_after_audio": "--drop-words-after-audio",
+    "hallucination_silence_threshold": "--hallucination-silence-threshold",
 }
 
 
@@ -87,8 +90,23 @@ def stream_spec(spec: bool | dict) -> dict:
     return {**STREAM_DEFAULTS, **overrides, "pipeline": STREAM_PIPELINE}
 
 
+def stream_variants(spec) -> list[tuple[str, dict]]:
+    """An entry's "streaming" value -> [(hyps name suffix, settings)]. A list runs several
+    variants; each dict may carry a "tag" that names it (stream_<tag>)."""
+    out = []
+    for one in spec if isinstance(spec, list) else [spec]:
+        one = {} if one is True else dict(one)
+        tag = one.pop("tag", None)
+        out.append((f"stream_{tag}" if tag else "stream", stream_spec(one or True)))
+    return out
+
+
 def stream_cli_args(settings: dict) -> list[str]:
     cli = ["--streaming"]
     for key, flag in _STREAM_FLAGS.items():
-        cli += [flag, str(settings[key])]
+        v = settings[key]
+        if isinstance(v, bool):
+            cli += [flag] if v else []
+        elif v is not None:
+            cli += [flag, str(v)]
     return cli

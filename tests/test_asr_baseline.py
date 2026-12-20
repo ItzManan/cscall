@@ -136,3 +136,17 @@ def test_transcribe_pcm16_words_omits_empty_prompt():
     model = FakeModel(lambda: iter([]))
     build_transcriber(model).transcribe_pcm16_words(np.zeros(4, dtype=np.int16).tobytes(), prompt="")
     assert "initial_prompt" not in model.calls[0][1]
+
+
+def test_hallucination_silence_threshold_is_passed_to_word_decodes_when_set():
+    import numpy as np
+
+    model = FakeModel(lambda: iter([]))
+    t = build_transcriber(model)
+    t._hallucination_silence_threshold = 1.5
+    t.transcribe_pcm16_words(np.zeros(4, dtype=np.int16).tobytes())
+    assert model.calls[0][1]["hallucination_silence_threshold"] == 1.5
+
+    model = FakeModel(lambda: iter([]))
+    build_transcriber(model).transcribe_pcm16_words(np.zeros(4, dtype=np.int16).tobytes())
+    assert "hallucination_silence_threshold" not in model.calls[0][1]   # off by default

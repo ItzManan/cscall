@@ -1,0 +1,16 @@
+{
+  "description": "Phase C3: decode-side fixes for words hallucinated past the end of speech, streaming the B1 es model (pipeline v2 baseline: 0.251). tailcut = drop words timed at/after the end of the buffer; hst = faster-whisper hallucination_silence_threshold 2 s; both",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [],
+  "trainings": [
+    {"name": "es", "offline": false,
+     "streaming": [{"tag": "tailcut", "drop_words_after_audio": true},
+                   {"tag": "hst", "hallucination_silence_threshold": 2.0},
+                   {"tag": "both", "drop_words_after_audio": true, "hallucination_silence_threshold": 2.0}],
+     "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+              "use_val": true, "num_epochs": 6, "early_stopping_patience": 2}}
+  ]
+}

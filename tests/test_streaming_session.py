@@ -607,3 +607,32 @@ def test_quiet_chunks_inside_an_utterance_reach_the_decoder_but_trailing_silence
     assert finals == ["w0 w1 w2 w3 w4 w5"]
     metrics = next(e.metrics for e in events if e.type == "metrics")
     assert metrics.audio_ms == 600
+
+
+def test_words_timed_after_the_end_of_the_audio_can_be_dropped():
+    # Whisper sometimes keeps writing after the speech ends ("… creative ज़ोटी ज़ोटी").
+    # A word that starts at or after the end of the buffer cannot have been spoken.
+    from cscall.fusion import TimedWord
+
+    def transcribe_words(audio: bytes, prompt: str):
+        words = _timed_words_for(audio)
+        end = len(audio) / 32  # ms
+        return words + [TimedWord(end / 1000, end / 1000 + 0.2, " ghost"),
+                        TimedWord(end / 1000 + 0.2, end / 1000 + 0.4, " ghost")]
+
+    def run(drop: bool) -> str:
+        session = StreamingSession(
+            transcribe=None, transcribe_words=transcribe_words, step_ms=200, agreement=2,
+            endpoint_detector=EndpointDetector(
+                EndpointConfig(frame_ms=100, min_speech_ms=100, trailing_silence_ms=200)),
+            decode_ms=5, drop_words_after_audio=drop,
+        )
+        events = []
+        for i in range(6):
+            events += session.update(AudioChunk(100 * (i + 1), 100, _indexed_chunk(i), True))
+        for t in (700, 800):
+            events += session.update(AudioChunk(t, 100, b"", False))
+        return " ".join(e.text for e in events if e.type == "final")
+
+    assert run(drop=True) == "w0 w1 w2 w3 w4 w5"
+    assert "ghost" in run(drop=False)   # default behaviour unchanged

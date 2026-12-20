@@ -413,6 +413,11 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--step-ms", dest="step_ms", type=_positive_int, default=500)
     b.add_argument("--agreement", type=_positive_int, default=2)
     b.add_argument("--energy-threshold", dest="energy_threshold", type=_non_negative_int, default=200)
+    b.add_argument("--drop-words-after-audio", dest="drop_words_after_audio", action="store_true",
+                   help="streaming: drop words Whisper times at or after the end of the buffer")
+    b.add_argument("--hallucination-silence-threshold", dest="hallucination_silence_threshold",
+                   type=float, default=None,
+                   help="streaming: faster-whisper hallucination_silence_threshold (seconds)")
 
     c = sub.add_parser("compare", help="baseline vs fine-tuned WER on a manifest")
     c.add_argument("--manifest", required=True)
@@ -441,6 +446,7 @@ def main(argv: list[str] | None = None) -> None:
             device=args.device,
             compute_type=args.compute_type,
             language=args.language,
+            hallucination_silence_threshold=args.hallucination_silence_threshold,
         )
         transcribe = transcriber.transcribe
         extras: list[dict] = []
@@ -451,6 +457,7 @@ def main(argv: list[str] | None = None) -> None:
                 step_ms=args.step_ms,
                 agreement=args.agreement,
                 energy_threshold=args.energy_threshold,
+                drop_words_after_audio=args.drop_words_after_audio,
             )
 
             def transcribe(path: str):

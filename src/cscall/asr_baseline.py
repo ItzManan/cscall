@@ -28,15 +28,21 @@ def load_audio(audio_path: str):
 class WhisperTranscriber:
     """Wraps a faster-whisper model behind a transcribe(path) -> str callable."""
 
+    _hallucination_silence_threshold: float | None = None
+
     def __init__(
         self,
         model_size: str = "small",
         device: str = "cpu",
         compute_type: str = "int8",
         language: str | None = None,
+        hallucination_silence_threshold: float | None = None,
     ):
         self._model = WhisperModel(model_size, device=device, compute_type=compute_type)
         self._language = language
+        # faster-whisper: with word timestamps, skip silent stretches longer than this
+        # (seconds) when a hallucination is detected. Used by the streaming word decodes.
+        self._hallucination_silence_threshold = hallucination_silence_threshold
 
     def transcribe(self, audio_path: str) -> str:
         segments, _info = self._model.transcribe(
@@ -65,6 +71,8 @@ class WhisperTranscriber:
         kwargs: dict = {"language": self._language, "word_timestamps": True}
         if prompt:
             kwargs["initial_prompt"] = prompt
+        if self._hallucination_silence_threshold is not None:
+            kwargs["hallucination_silence_threshold"] = self._hallucination_silence_threshold
         segments, _info = self._model.transcribe(audio, **kwargs)
         return _timed_words(segments)
 

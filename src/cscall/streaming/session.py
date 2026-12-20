@@ -50,6 +50,7 @@ class StreamingSession:
         trim_after_ms: int = 10_000,
         prompt_chars: int = 200,
         preroll_ms: int = 300,
+        drop_words_after_audio: bool = False,
     ):
         if step_ms < 1:
             raise ValueError("step_ms must be at least 1")
@@ -79,6 +80,8 @@ class StreamingSession:
         # without it the first word of every utterance is clipped
         self._preroll: deque[AudioChunk] = deque()
         self._preroll_ms = preroll_ms
+        # a word Whisper times at or after the end of the buffer cannot have been spoken
+        self._drop_words_after_audio = drop_words_after_audio
         # quiet chunks inside an utterance, appended once speech resumes (dropped if the
         # utterance ends instead, so trailing silence never reaches the decoder)
         self._pause: list[AudioChunk] = []
@@ -157,7 +160,10 @@ class StreamingSession:
         decode_started_at = self._clock() if self._decode_ms is None else None
         if self._transcribe_words is not None:
             prompt = self._prompt_text[-self._prompt_chars:]
-            self._last_words = _merge_punctuation(self._transcribe_words(audio, prompt))
+            words = _merge_punctuation(self._transcribe_words(audio, prompt))
+            if self._drop_words_after_audio:
+                words = [w for w in words if w.start * 1000 < self._buffer_ms]
+            self._last_words = words
             hypothesis = " ".join(w.text.strip() for w in self._last_words)
         else:
             hypothesis = self._transcribe(audio)

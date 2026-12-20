@@ -36,7 +36,8 @@ def test_baseline_forwards_language_to_whisper_transcriber(monkeypatch, capsys):
 
     capsys.readouterr()
     assert calls == [
-        {"model_size": "small", "device": "cpu", "compute_type": "int8", "language": "hi"}
+        {"model_size": "small", "device": "cpu", "compute_type": "int8", "language": "hi",
+         "hallucination_silence_threshold": None}
     ]
 
 
