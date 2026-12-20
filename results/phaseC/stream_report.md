@@ -25,6 +25,9 @@ Streaming = each clip replayed through the live pipeline: 100 ms chunks, energy 
 | es, pipeline v3 (aligned) | 0.227 | 0.243 | +0.017 [+0.009, +0.024] | 0.162 / 0.029 / 0.035 | 0.169 / 0.032 / 0.042 |
 |  ↳ clips split into >1 utterance (4) | 0.268 | 0.268 | | | |
 |  ↳ single-utterance clips (551) | 0.226 | 0.243 | | | |
+| turbo_wer (B2), pipeline v3 | 0.160 | 0.179 | +0.019 [+0.011, +0.029] | 0.114 / 0.016 / 0.030 | 0.118 / 0.023 / 0.037 |
+|  ↳ clips split into >1 utterance (4) | 0.141 | 0.169 | | | |
+|  ↳ single-utterance clips (551) | 0.160 | 0.179 | | | |
 
 ## Latency and compute (Kaggle T4, per clip)
 
@@ -39,6 +42,7 @@ first partial = speech onset → first text on screen; final = endpoint → fina
 | es, v2 + hst 2s | 390 / 549 ms | 228 / 516 ms | 0.61 | 1.01, 3 |
 | es, v2 + both | 389 / 551 ms | 228 / 514 ms | 0.61 | 1.01, 3 |
 | es, pipeline v3 (aligned) | 392 / 545 ms | 235 / 518 ms | 0.62 | 1.01, 3 |
+| turbo_wer (B2), pipeline v3 | 845 / 1135 ms | 647 / 821 ms | 1.18 | 1.01, 3 |
 
 ## Largest remaining streaming regressions (es, pipeline v3)
 

@@ -1,0 +1,11 @@
+{
+  "experiment": "phaseC5_turbo_stream",
+  "steps": {
+    "install": "ok",
+    "smoke": "ok",
+    "train_turbo_wer": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb2-export/out/model_turbo_wer/ct2 (fp a7c098b244d18191)",
+    "eval_turbo_wer_stream": "ok"
+  },
+  "description": "Phase C5: streaming the B2 turbo_wer model (LoRA on large-v3-turbo, 0.160 offline) through the live pipeline v3 on a T4: WER, latency, RTF. Model reused from cscall-phaseb2-export (not retrained)",
+  "done": true
+}

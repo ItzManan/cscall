@@ -31,6 +31,7 @@ PAIRS = {  # model -> (offline hyps, streaming hyps)
     "es, v2 + hst 2s": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "halluc_run/out/hyps_es_stream_hst.jsonl"),
     "es, v2 + both": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "halluc_run/out/hyps_es_stream_both.jsonl"),
     "es, pipeline v3 (aligned)": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "align_run/out/hyps_es_stream.jsonl"),
+    "turbo_wer (B2), pipeline v3": (ROOT / "results/phaseB/b2_run/out/hyps_turbo_wer.jsonl", HERE / "turbo_run/out/hyps_turbo_wer_stream.jsonl"),
 }
 N_BOOT = 1000
 

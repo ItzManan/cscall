@@ -1,0 +1,14 @@
+code from extracted dataset
+experiment phaseC5_turbo_stream: Phase C5: streaming the B2 turbo_wer model (LoRA on large-v3-turbo, 0.160 offline) through the live pipeline v3 on a T4: WER, latency, RTF. Model reused from cscall-phaseb2-export (not retrained)
+$ /usr/bin/python3 -m pip install -q -e .[finetune]
+$ /usr/bin/python3 -m pip uninstall -y -q torchao
+$ /usr/bin/python3 -m pip install -q nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+step install: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16 --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/tmp/smoke_train --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 4 --grad-accum 4 --quantization float16 --epochs 5 --early-stopping-patience 2 --base-model openai/whisper-large-v3-turbo --select-by wer --limit 16 --max-steps 2
+step smoke: ok
+step train_turbo_wer: reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb2-export/out/model_turbo_wer/ct2 (fp a7c098b244d18191)
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/input/notebooks/itzmanan/cscall-phaseb2-export/out/model_turbo_wer/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_turbo_wer_stream.jsonl --resume --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200
+step eval_turbo_wer_stream: ok
+DONE: {"install": "ok", "smoke": "ok", "train_turbo_wer": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb2-export/out/model_turbo_wer/ct2 (fp a7c098b244d18191)", "eval_turbo_wer_stream": "ok"}

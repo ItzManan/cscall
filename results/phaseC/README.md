@@ -74,3 +74,18 @@ Aligning instead of counting fixes the stitching repeats (36 clips change: 32 be
 worse; insertions 0.049 → 0.042), with latency unchanged (first text 392 ms p50, final 235 ms
 p50, RTF 0.62). Across the three fixes the streaming penalty went from +0.072 to +0.017 WER,
 and the live server runs the same session code, so it gets them too.
+
+## Run 5 (`kaggle/experiments/phaseC5_turbo_stream.json`): the B2 turbo model through pipeline v3
+
+| turbo_wer (LoRA on large-v3-turbo) | WER | Δ vs offline [95% CI] | first text p50 / p95 | final p50 / p95 | RTF |
+|---|---|---|---|---|---|
+| offline | 0.160 | | | | |
+| streaming, pipeline v3 | **0.179** | +0.019 [+0.011, +0.029] | 845 / 1135 ms | 647 / 821 ms | **1.18** |
+| (es, pipeline v3, for comparison) | 0.243 | +0.017 | 392 / 545 ms | 235 / 518 ms | 0.62 |
+
+Turbo streams with the same small penalty as es (+0.019 vs +0.017 WER), so streamed turbo
+(0.179) beats offline es (0.227). The cost is compute: re-decoding the growing buffer every
+500 ms takes 1.18× the audio duration on a T4, so one T4 cannot keep up with even one live
+turbo stream at this step size, and text appears about twice as late. Options for a live
+turbo deployment: a longer decode step (e.g. 1 s), int8 weights, or a faster GPU;
+es stays the choice for a single T4.
