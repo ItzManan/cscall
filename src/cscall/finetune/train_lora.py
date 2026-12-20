@@ -118,7 +118,10 @@ def train(args: argparse.Namespace) -> None:
         gradient_checkpointing=True,
         predict_with_generate=False,
         logging_steps=1 if args.max_steps > 0 else 10,
-        save_strategy="no",
+        # Checkpoints are LoRA weights + optimizer state for them (small), so keep the
+        # latest one per epoch: a killed cloud run can then resume instead of restarting.
+        save_strategy="epoch" if args.save_checkpoints else "no",
+        save_total_limit=1 if args.save_checkpoints else None,
         remove_unused_columns=False,
         label_names=["labels"],
         report_to="none",
@@ -132,7 +135,9 @@ def train(args: argparse.Namespace) -> None:
         processing_class=processor,
     )
     print(f"Training on {device} with {len(ds)} examples")
-    trainer.train()
+    if args.resume_from_checkpoint:
+        print(f"Resuming from {args.resume_from_checkpoint}")
+    trainer.train(resume_from_checkpoint=args.resume_from_checkpoint)
 
     merged_dir = output_dir / "merged"
     merged = model.merge_and_unload()
@@ -158,6 +163,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--quantization", default="int8")
     parser.add_argument("--skip-ct2", action="store_true")
+    parser.add_argument("--save-checkpoints", action="store_true",
+                        help="save a resumable checkpoint each epoch (latest only)")
+    parser.add_argument("--resume-from-checkpoint", default=None,
+                        help="trainer checkpoint dir to continue from")
     train(parser.parse_args(argv))
 
 
