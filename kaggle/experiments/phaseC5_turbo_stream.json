@@ -1,0 +1,14 @@
+{
+  "description": "Phase C5: streaming the B2 turbo_wer model (LoRA on large-v3-turbo, 0.160 offline) through the live pipeline v3 on a T4: WER, latency, RTF. Model reused from cscall-phaseb2-export (not retrained)",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [],
+  "trainings": [
+    {"name": "turbo_wer", "offline": false, "streaming": true,
+     "args": {"language": "auto", "batch_size": 4, "grad_accum": 4, "quantization": "float16",
+              "use_val": true, "num_epochs": 5, "early_stopping_patience": 2,
+              "select_by": "wer", "base_model": "openai/whisper-large-v3-turbo"}}
+  ]
+}
