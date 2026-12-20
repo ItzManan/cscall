@@ -7,8 +7,12 @@ emitted in the decoder's own surface form, so captions keep Devanagari/Latin tex
 and punctuation as Whisper wrote them.
 
 Rules
-  * Agreement is on the words after the committed ones (by position), so a later
-    hypothesis that rewrites an already-committed word doesn't block new commits.
+  * Agreement is on the words after the committed ones. Where the committed words end
+    in a new hypothesis is found by aligning their normalized forms (difflib), not by
+    counting: decodes often drop, add or merge an early word, and slicing by count
+    then repeats a committed word or loses a new one. Committed words the alignment
+    cannot place count positionally, so a hypothesis that rewrites a committed word
+    doesn't block new commits.
   * With agreement >= 2 the newest hypothesis's last word is held back: when the
     buffer ends mid-word, consecutive decodes can both emit the same cut-off word
     ("wor"), which must not be committed.
@@ -18,6 +22,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from typing import Deque
 
 from cscall.normalize import normalize_text
@@ -65,11 +70,30 @@ class LocalAgreement:
         self._history: Deque[list[_Word]] = deque(maxlen=agreement)
         self._committed: list[_Word] = []
         self._unstable: list[_Word] = []
+        self._committed_end = 0
 
     @property
     def committed_count(self) -> int:
         """Number of words committed so far (positions in the current hypotheses)."""
         return len(self._committed)
+
+    @property
+    def committed_end(self) -> int:
+        """How many words of the newest hypothesis the committed words cover."""
+        return self._committed_end
+
+    def _align(self, words: list[_Word]) -> int:
+        """Index in `words` just past the committed words."""
+        n = len(self._committed)
+        if n == 0:
+            return 0
+        blocks = [b for b in SequenceMatcher(
+            None, [w.key for w in self._committed], [w.key for w in words], autojunk=False
+        ).get_matching_blocks() if b.size]
+        if not blocks:
+            return min(n, len(words))
+        last = blocks[-1]
+        return min(len(words), last.b + last.size + (n - (last.a + last.size)))
 
     @property
     def unstable_text(self) -> str:
@@ -82,17 +106,18 @@ class LocalAgreement:
             return AgreementUpdate(committed="", unstable=_join(self._unstable))
 
         self._history.append(words)
-        n_done = len(self._committed)
-        newest_tail = words[n_done:]
+        end = self._align(words)
+        newest_tail = words[end:]
         new: list[_Word] = []
         if len(self._history) == self._agreement:
-            tails = [h[n_done:] for h in self._history]
+            tails = [h[self._align(h):] for h in self._history]
             agreed = _agreed_prefix_len(tails)
             if self._agreement >= 2:
                 agreed = min(agreed, len(newest_tail) - 1)
             if agreed > 0:
                 new = newest_tail[:agreed]
                 self._committed.extend(new)
+        self._committed_end = end + len(new)
 
         self._unstable = newest_tail[len(new):]
         return AgreementUpdate(committed=_join(new), unstable=_join(self._unstable))
@@ -102,6 +127,7 @@ class LocalAgreement:
         self._history.clear()
         self._committed = []
         self._unstable = []
+        self._committed_end = 0
         return remaining
 
 

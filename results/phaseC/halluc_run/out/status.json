@@ -1,0 +1,13 @@
+{
+  "experiment": "phaseC3_halluc",
+  "steps": {
+    "install": "ok",
+    "smoke": "ok",
+    "train_es": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)",
+    "eval_es_stream_tailcut": "ok",
+    "eval_es_stream_hst": "ok",
+    "eval_es_stream_both": "ok"
+  },
+  "description": "Phase C3: decode-side fixes for words hallucinated past the end of speech, streaming the B1 es model (pipeline v2 baseline: 0.251). tailcut = drop words timed at/after the end of the buffer; hst = faster-whisper hallucination_silence_threshold 2 s; both",
+  "done": true
+}

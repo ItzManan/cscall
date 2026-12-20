@@ -27,6 +27,9 @@ PAIRS = {  # model -> (offline hyps, streaming hyps)
     "whisper-small": (ROOT / "results/phaseA/holdout_run/hyps_base.jsonl", HERE / "stream_run/out/hyps_base_stream.jsonl"),
     "es (B1 LoRA)": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "stream_run/out/hyps_es_stream.jsonl"),
     "es, pipeline v2": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "stream_run2/out/hyps_es_stream.jsonl"),
+    "es, v2 + tailcut": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "halluc_run/out/hyps_es_stream_tailcut.jsonl"),
+    "es, v2 + hst 2s": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "halluc_run/out/hyps_es_stream_hst.jsonl"),
+    "es, v2 + both": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "halluc_run/out/hyps_es_stream_both.jsonl"),
 }
 N_BOOT = 1000
 

@@ -1,0 +1,13 @@
+{
+  "description": "Phase C4: streaming the B1 es model with pipeline v3 (LocalAgreement aligns committed words instead of counting them). Compare with v2 (0.251) and offline (0.227)",
+  "train_manifest": "data/manifests/holdout/train.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": null},
+  "zero_shot": [],
+  "trainings": [
+    {"name": "es", "offline": false, "streaming": true,
+     "args": {"language": "auto", "batch_size": 8, "grad_accum": 2, "quantization": "float16",
+              "use_val": true, "num_epochs": 6, "early_stopping_patience": 2}}
+  ]
+}

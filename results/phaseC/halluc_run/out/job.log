@@ -1,0 +1,18 @@
+code from extracted dataset
+experiment phaseC3_halluc: Phase C3: decode-side fixes for words hallucinated past the end of speech, streaming the B1 es model (pipeline v2 baseline: 0.251). tailcut = drop words timed at/after the end of the buffer; hst = faster-whisper hallucination_silence_threshold 2 s; both
+$ /usr/bin/python3 -m pip install -q -e .[finetune]
+$ /usr/bin/python3 -m pip uninstall -y -q torchao
+$ /usr/bin/python3 -m pip install -q nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+step install: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16 --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/tmp/smoke_train --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 8 --grad-accum 2 --quantization float16 --epochs 6 --early-stopping-patience 2 --limit 16 --max-steps 2 --skip-ct2
+step smoke: ok
+step train_es: reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_es_stream_tailcut.jsonl --resume --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200 --drop-words-after-audio
+step eval_es_stream_tailcut: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_es_stream_hst.jsonl --resume --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200 --hallucination-silence-threshold 2.0
+step eval_es_stream_hst: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_es_stream_both.jsonl --resume --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200 --drop-words-after-audio --hallucination-silence-threshold 2.0
+step eval_es_stream_both: ok
+DONE: {"install": "ok", "smoke": "ok", "train_es": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)", "eval_es_stream_tailcut": "ok", "eval_es_stream_hst": "ok", "eval_es_stream_both": "ok"}

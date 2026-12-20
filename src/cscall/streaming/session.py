@@ -205,7 +205,7 @@ class StreamingSession:
 
     def _maybe_trim(self) -> None:
         """Drop audio up to the end of the last committed word once the buffer is long."""
-        n = self._agreement.committed_count
+        n = self._agreement.committed_end   # committed words' extent in the latest decode
         if (
             self._transcribe_words is None
             or self._buffer_ms <= self._trim_after_ms

@@ -45,3 +45,19 @@ What is left is mostly insertions (0.035 offline → 0.049 streamed): on the fin
 Whisper sometimes keeps going past the end of speech ("… मंदिर है और अगर लिए पुड़ी है।",
 "… creative ज़ोटी ज़ोटी ज़ोटी"). Next to try: drop final words timed after the last speech
 chunk, or faster-whisper's `hallucination_silence_threshold`.
+
+## Run 3 (`kaggle/experiments/phaseC3_halluc.json`): decode-side options, no effect
+
+| es streaming variant | WER | vs v2 [paired clip CI] | clips changed |
+|---|---|---|---|
+| v2 | 0.251 | | |
+| + drop words timed after the audio (`tailcut`) | 0.251 | +0.001 [−0.002, +0.003] | 5 |
+| + `hallucination_silence_threshold` 2 s | 0.251 | +0.000 [−0.002, +0.002] | 6 |
+| + both | 0.251 | +0.000 [−0.001, +0.001] | 2 |
+
+The extra words are not timed past the end of the audio and there are no long silences for
+the threshold to act on. Looking at them again, most are stitching errors, not Whisper
+hallucinations: "बहुत बहुत", "की की", "क्या क्या", "इस इस इस". LocalAgreement found the
+uncommitted tail of each new hypothesis by *counting* committed words; when a later decode
+drops, adds or merges an earlier word, the slice shifts and a committed word is emitted
+again (or a new one is lost). Pipeline v3 finds the committed words' end by aligning them.
