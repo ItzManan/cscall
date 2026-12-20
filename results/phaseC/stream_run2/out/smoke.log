@@ -1,0 +1,117 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[eval] 2/2 clips (0 reused), 3s
+| Group | WER | CER | N |
+|---|---|---|---|
+| **overall** | 0.200 | 0.156 | 2 |
+
+JSON:
+{
+  "overall": {
+    "wer": 0.2,
+    "cer": 0.15625,
+    "n": 2
+  }
+}
+[eval] 2/2 clips (0 reused), 1s
+| Group | WER | CER | N |
+|---|---|---|---|
+| **overall** | 0.200 | 0.156 | 2 |
+
+JSON:
+{
+  "overall": {
+    "wer": 0.2,
+    "cer": 0.15625,
+    "n": 2
+  },
+  "streaming": {
+    "clips": 2,
+    "first_partial_latency_ms": {
+      "p50": 624.0,
+      "p95": 776.1
+    },
+    "final_latency_ms": {
+      "p50": 159.0,
+      "p95": 164.4
+    },
+    "rtf": 0.6253953908721193
+  }
+}
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Config: {"base_model": "openai/whisper-small", "language": "hi", "task": "transcribe", "lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "target_modules": ["q_proj", "v_proj"], "batch_size": 8, "grad_accum": 2, "learning_rate": 0.001, "num_epochs": 6.0, "warmup_steps": 50}
+
+Map:   0%|          | 0/16 [00:00<?, ? examples/s]
+Map:   6%|▋         | 1/16 [00:14<03:39, 14.64s/ examples]
+Map:  19%|█▉        | 3/16 [00:14<00:50,  3.85s/ examples]
+Map:  31%|███▏      | 5/16 [00:14<00:20,  1.90s/ examples]
+Map:  44%|████▍     | 7/16 [00:15<00:10,  1.12s/ examples]
+Map:  56%|█████▋    | 9/16 [00:15<00:05,  1.37 examples/s]
+Map:  69%|██████▉   | 11/16 [00:15<00:02,  2.00 examples/s]
+Map:  88%|████████▊ | 14/16 [00:15<00:00,  3.13 examples/s]
+Map: 100%|██████████| 16/16 [00:15<00:00,  4.12 examples/s]
+Map: 100%|██████████| 16/16 [00:15<00:00,  1.02 examples/s]
+
+Map:   0%|          | 0/16 [00:00<?, ? examples/s]
+Map:  12%|█▎        | 2/16 [00:00<00:01, 12.58 examples/s]
+Map:  25%|██▌       | 4/16 [00:00<00:00, 15.27 examples/s]
+Map:  44%|████▍     | 7/16 [00:00<00:00, 17.82 examples/s]
+Map:  56%|█████▋    | 9/16 [00:00<00:00, 16.43 examples/s]
+Map:  75%|███████▌  | 12/16 [00:00<00:00, 17.10 examples/s]
+Map:  94%|█████████▍| 15/16 [00:00<00:00, 17.01 examples/s]
+Map: 100%|██████████| 16/16 [00:01<00:00, 16.00 examples/s]
+
+Loading weights:   0%|          | 0/479 [00:00<?, ?it/s]
+Loading weights:  54%|█████▍    | 260/479 [00:00<00:00, 2586.23it/s]
+Loading weights: 100%|██████████| 479/479 [00:00<00:00, 2632.18it/s]
+trainable params: 1,769,472 || all params: 243,504,384 || trainable%: 0.7267
+Training on cuda with 16 examples
+
+  0%|          | 0/2 [00:00<?, ?it/s]/usr/local/lib/python3.13/dist-packages/torch/autograd/function.py:596: UserWarning: Was asked to gather along dimension 0, but all input tensors were scalars; will instead unsqueeze and return a vector.
+  return super().apply(*args, **kwargs)  # type: ignore[misc]
+
+ 50%|█████     | 1/2 [00:09<00:09,  9.62s/it]
+                                             
+
+ 50%|█████     | 1/2 [00:09<00:09,  9.62s/it]{'loss': '4.374', 'grad_norm': '2.95', 'learning_rate': '0', 'epoch': '1'}
+
+
+  0%|          | 0/1 [00:00<?, ?it/s][A
+                                             
+
+                                     
+[A
+ 50%|█████     | 1/2 [00:12<00:09,  9.62s/it]
+
+100%|██████████| 1/1 [00:00<00:00,  4.29it/s][A
+
+                                             [A/usr/local/lib/python3.13/dist-packages/torch/autograd/function.py:596: UserWarning: Was asked to gather along dimension 0, but all input tensors were scalars; will instead unsqueeze and return a vector.
+  return super().apply(*args, **kwargs)  # type: ignore[misc]
+
+100%|██████████| 2/2 [00:18<00:00,  9.23s/it]
+                                             
+
+100%|██████████| 2/2 [00:18<00:00,  9.23s/it]{'eval_loss': '3.549', 'eval_runtime': '3.016', 'eval_samples_per_second': '5.305', 'eval_steps_per_second': '0.332', 'epoch': '1'}
+{'loss': '4.207', 'grad_norm': '3.1', 'learning_rate': '2e-05', 'epoch': '2'}
+
+
+  0%|          | 0/1 [00:00<?, ?it/s][A
+                                             
+
+                                     
+[A
+100%|██████████| 2/2 [00:21<00:00,  9.23s/it]
+
+100%|██████████| 1/1 [00:00<00:00,  4.13it/s][A
+
+                                             [A
+                                             
+
+100%|██████████| 2/2 [00:21<00:00,  9.23s/it]
+100%|██████████| 2/2 [00:21<00:00, 10.96s/it]
+{'eval_loss': '3.535', 'eval_runtime': '3.017', 'eval_samples_per_second': '5.303', 'eval_steps_per_second': '0.331', 'epoch': '2'}
+{'train_runtime': '21.89', 'train_samples_per_second': '2.924', 'train_steps_per_second': '0.091', 'train_loss': '4.29', 'epoch': '2'}
+
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]
+Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.19s/it]
+Writing model shards: 100%|██████████| 1/1 [00:01<00:00,  1.19s/it]
+Merged model saved to /kaggle/tmp/smoke_train/merged

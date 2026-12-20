@@ -1,0 +1,11 @@
+{
+  "experiment": "phaseC2_stream",
+  "steps": {
+    "install": "ok",
+    "smoke": "ok",
+    "train_es": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)",
+    "eval_es_stream": "ok"
+  },
+  "description": "Phase C2: streaming eval of the B1 es model after two pipeline fixes (prompt only with text whose audio was trimmed; keep quiet chunks inside utterances). Compare with phaseC_stream (0.299) and offline (0.227)",
+  "done": true
+}

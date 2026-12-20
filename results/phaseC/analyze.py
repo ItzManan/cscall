@@ -26,6 +26,7 @@ _spec.loader.exec_module(A)
 PAIRS = {  # model -> (offline hyps, streaming hyps)
     "whisper-small": (ROOT / "results/phaseA/holdout_run/hyps_base.jsonl", HERE / "stream_run/out/hyps_base_stream.jsonl"),
     "es (B1 LoRA)": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "stream_run/out/hyps_es_stream.jsonl"),
+    "es, pipeline v2": (ROOT / "results/phaseB/b1_run/out/hyps_es.jsonl", HERE / "stream_run2/out/hyps_es_stream.jsonl"),
 }
 N_BOOT = 1000
 
@@ -104,8 +105,8 @@ def main() -> None:
         out.append(f"| {name} | {fp['p50']:.0f} / {fp['p95']:.0f} ms | {fl['p50']:.0f} / {fl['p95']:.0f} ms | "
                    f"{s['rtf']:.2f} | {np.mean(utt):.2f}, {max(utt)} |")
 
-    out.append("\n## Largest streaming regressions (es)\n")
-    for i, ref, ho, hs, n in worst["es (B1 LoRA)"]:
+    out.append("\n## Largest remaining streaming regressions (es, pipeline v2)\n")
+    for i, ref, ho, hs, n in worst["es, pipeline v2"]:
         out += [f"* `{i}` ({n} utterance(s))", f"  * ref: {ref}", f"  * offline: {ho}", f"  * streaming: {hs}"]
 
     report = "\n".join(out) + "\n"

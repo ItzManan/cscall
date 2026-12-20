@@ -32,4 +32,16 @@ endpoint detector confirmed speech was discarded); a 300 ms pre-roll now keeps i
 
 ## Run 2 (`kaggle/experiments/phaseC2_stream.json`, pipeline v2: both fixes)
 
-Pending.
+| model | offline WER | streaming WER | Δ [95% CI] | first text p50 / p95 | final text p50 / p95 | RTF |
+|---|---|---|---|---|---|---|
+| es, pipeline v1 | 0.227 | 0.299 | +0.072 [+0.055, +0.088] | 389 / 548 ms | 229 / 617 ms | 0.70 |
+| **es, pipeline v2** | 0.227 | **0.251** | **+0.024** [+0.016, +0.034] | 388 / 540 ms | 229 / 513 ms | 0.60 |
+
+The two fixes remove two thirds of the streaming penalty: streamed output is now as accurate
+as the Phase A model was offline, with text on screen ~0.4 s after speech starts and the
+final transcript ~0.23 s after it stops, at 0.6x real time on a T4.
+
+What is left is mostly insertions (0.035 offline → 0.049 streamed): on the final decode
+Whisper sometimes keeps going past the end of speech ("… मंदिर है और अगर लिए पुड़ी है।",
+"… creative ज़ोटी ज़ोटी ज़ोटी"). Next to try: drop final words timed after the last speech
+chunk, or faster-whisper's `hallucination_silence_threshold`.

@@ -1,0 +1,14 @@
+code from extracted dataset
+experiment phaseC2_stream: Phase C2: streaming eval of the B1 es model after two pipeline fixes (prompt only with text whose audio was trimmed; keep quiet chunks inside utterances). Compare with phaseC_stream (0.299) and offline (0.227)
+$ /usr/bin/python3 -m pip install -q -e .[finetune]
+$ /usr/bin/python3 -m pip uninstall -y -q torchao
+$ /usr/bin/python3 -m pip install -q nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+step install: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16 --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/tmp/smoke_train --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 8 --grad-accum 2 --quantization float16 --epochs 6 --early-stopping-patience 2 --limit 16 --max-steps 2 --skip-ct2
+step smoke: ok
+step train_es: reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_es_stream.jsonl --resume --streaming --stream-chunk-ms 100 --step-ms 500 --agreement 2 --energy-threshold 200
+step eval_es_stream: ok
+DONE: {"install": "ok", "smoke": "ok", "train_es": "reused trained model /kaggle/input/notebooks/itzmanan/cscall-phaseb1/out/model_es/ct2 (fp 0a665155d07ead0c)", "eval_es_stream": "ok"}
