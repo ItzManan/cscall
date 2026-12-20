@@ -1,0 +1,24 @@
+code from extracted dataset
+experiment phaseB1: Phase B1 on the speaker-held-out split: early stopping on val, wider LoRA, SpecAugment; large-v3-turbo zero-shot for reference
+$ /usr/bin/python3 -m pip install -q -e .[finetune]
+$ /usr/bin/python3 -m pip uninstall -y -q torchao
+$ /usr/bin/python3 -m pip install -q nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+step install: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/tmp/smoke_train --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 8 --grad-accum 2 --quantization float16 --epochs 6 --lr 0.0005 --target-modules q_proj,k_proj,v_proj,out_proj,fc1,fc2 --early-stopping-patience 2 --spec-augment --limit 16 --max-steps 2 --skip-ct2
+step smoke: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model large-v3-turbo --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_turbo.jsonl --resume
+step eval_turbo: ok
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/working/out/model_es --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 8 --grad-accum 2 --quantization float16 --epochs 6 --early-stopping-patience 2 --save-checkpoints
+step train_es: trained fp 0a665155d07ead0c
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/working/out/model_es/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_es.jsonl --resume
+step eval_es: ok
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/working/out/model_wide_es --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 8 --grad-accum 2 --quantization float16 --epochs 6 --lr 0.0005 --target-modules q_proj,k_proj,v_proj,out_proj,fc1,fc2 --early-stopping-patience 2 --save-checkpoints
+step train_wide_es: trained fp 4da533b6788324d0
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/working/out/model_wide_es/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_wide_es.jsonl --resume
+step eval_wide_es: ok
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/working/out/model_wide_es_specaug --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 8 --grad-accum 2 --quantization float16 --epochs 6 --lr 0.0005 --target-modules q_proj,k_proj,v_proj,out_proj,fc1,fc2 --early-stopping-patience 2 --spec-augment --save-checkpoints
+step train_wide_es_specaug: trained fp 46c3ce86fe5a19b5
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/working/out/model_wide_es_specaug/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_wide_es_specaug.jsonl --resume
+step eval_wide_es_specaug: ok
+DONE: {"install": "ok", "smoke": "ok", "eval_turbo": "ok", "train_es": "trained fp 0a665155d07ead0c", "eval_es": "ok", "train_wide_es": "trained fp 4da533b6788324d0", "eval_wide_es": "ok", "train_wide_es_specaug": "trained fp 46c3ce86fe5a19b5", "eval_wide_es_specaug": "ok"}

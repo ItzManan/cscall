@@ -1,0 +1,62 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[eval] 25/555 clips (0 reused), 17s
+[eval] 50/555 clips (0 reused), 34s
+[eval] 75/555 clips (0 reused), 52s
+[eval] 100/555 clips (0 reused), 70s
+[eval] 125/555 clips (0 reused), 89s
+[eval] 150/555 clips (0 reused), 108s
+[eval] 175/555 clips (0 reused), 127s
+[eval] 200/555 clips (0 reused), 148s
+[eval] 225/555 clips (0 reused), 168s
+[eval] 250/555 clips (0 reused), 190s
+[eval] 275/555 clips (0 reused), 209s
+[eval] 300/555 clips (0 reused), 229s
+[eval] 325/555 clips (0 reused), 248s
+[eval] 350/555 clips (0 reused), 266s
+[eval] 375/555 clips (0 reused), 286s
+[eval] 400/555 clips (0 reused), 305s
+[eval] 425/555 clips (0 reused), 325s
+[eval] 450/555 clips (0 reused), 345s
+[eval] 475/555 clips (0 reused), 364s
+[eval] 500/555 clips (0 reused), 383s
+[eval] 525/555 clips (0 reused), 404s
+[eval] 550/555 clips (0 reused), 424s
+[eval] 555/555 clips (0 reused), 427s
+| Group | WER | CER | N |
+|---|---|---|---|
+| **overall** | 0.474 | 0.318 | 555 |
+| high | 0.591 | 0.410 | 307 |
+| low | 0.495 | 0.296 | 21 |
+| mid | 0.526 | 0.320 | 55 |
+| none | 0.090 | 0.048 | 172 |
+
+JSON:
+{
+  "overall": {
+    "wer": 0.473558648111332,
+    "cer": 0.3175163300548089,
+    "n": 555
+  },
+  "groups": {
+    "none": {
+      "wer": 0.08971962616822429,
+      "cer": 0.04812554489973845,
+      "n": 172
+    },
+    "high": {
+      "wer": 0.591307066916823,
+      "cer": 0.410155785467951,
+      "n": 307
+    },
+    "mid": {
+      "wer": 0.5258620689655172,
+      "cer": 0.31977113795295614,
+      "n": 55
+    },
+    "low": {
+      "wer": 0.4945054945054945,
+      "cer": 0.29605963791267303,
+      "n": 21
+    }
+  }
+}

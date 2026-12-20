@@ -1,0 +1,16 @@
+{
+  "experiment": "phaseB1",
+  "steps": {
+    "install": "ok",
+    "smoke": "ok",
+    "eval_turbo": "ok",
+    "train_es": "trained fp 0a665155d07ead0c",
+    "eval_es": "ok",
+    "train_wide_es": "trained fp 4da533b6788324d0",
+    "eval_wide_es": "ok",
+    "train_wide_es_specaug": "trained fp 46c3ce86fe5a19b5",
+    "eval_wide_es_specaug": "ok"
+  },
+  "description": "Phase B1 on the speaker-held-out split: early stopping on val, wider LoRA, SpecAugment; large-v3-turbo zero-shot for reference",
+  "done": true
+}
