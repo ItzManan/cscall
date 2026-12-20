@@ -56,13 +56,27 @@ class WhisperTranscriber:
             language=self._language,
             word_timestamps=True,
         )
-        words: list[TimedWord] = []
-        for segment in segments:
-            for word in getattr(segment, "words", None) or []:
-                text = (getattr(word, "word", "") or "").strip()
-                start = getattr(word, "start", None)
-                end = getattr(word, "end", None)
-                if not text or start is None or end is None:
-                    continue
-                words.append(TimedWord(start, end, text))
-        return words
+        return _timed_words(segments)
+
+    def transcribe_pcm16_words(self, pcm: bytes, prompt: str = "") -> list[TimedWord]:
+        """Word-timed transcription of raw 16 kHz mono PCM16; prompt (e.g. text already
+        committed in a stream) conditions the decoder on preceding context."""
+        audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+        kwargs: dict = {"language": self._language, "word_timestamps": True}
+        if prompt:
+            kwargs["initial_prompt"] = prompt
+        segments, _info = self._model.transcribe(audio, **kwargs)
+        return _timed_words(segments)
+
+
+def _timed_words(segments) -> list[TimedWord]:
+    words: list[TimedWord] = []
+    for segment in segments:
+        for word in getattr(segment, "words", None) or []:
+            text = (getattr(word, "word", "") or "").strip()
+            start = getattr(word, "start", None)
+            end = getattr(word, "end", None)
+            if not text or start is None or end is None:
+                continue
+            words.append(TimedWord(start, end, text))
+    return words

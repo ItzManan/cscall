@@ -587,3 +587,13 @@ def test_websocket_connections_use_isolated_sessions():
     assert len(sessions) == 2
     assert sessions[0] is not sessions[1]
     assert [session.flush_calls for session in sessions] == [1, 1]
+
+
+def test_pcm_adapter_words_passes_prompt_through():
+    import cscall.live as live
+
+    class T:
+        def transcribe_pcm16_words(self, data, prompt):
+            return [("w", data, prompt)]
+
+    assert live._PCMTranscriptionAdapter(T()).transcribe_words(b"\x00\x00", "ctx") == [("w", b"\x00\x00", "ctx")]

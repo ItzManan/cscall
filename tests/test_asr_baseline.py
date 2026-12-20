@@ -113,3 +113,26 @@ def test_transcribe_pcm16_converts_bytes_to_float_audio():
     audio, kwargs = model.calls[0]
     np.testing.assert_allclose(audio, samples / 32768.0)
     assert audio.dtype == np.float32 and kwargs == {"language": "hi"}
+
+
+def test_transcribe_pcm16_words_requests_timestamps_and_passes_prompt():
+    import numpy as np
+
+    def segments():
+        yield SimpleNamespace(words=(SimpleNamespace(word=" order", start=0.0, end=0.4),
+                                     SimpleNamespace(word=" kahan", start=0.4, end=0.9)))
+
+    model = FakeModel(segments)
+    words = build_transcriber(model).transcribe_pcm16_words(
+        np.zeros(8, dtype=np.int16).tobytes(), prompt="mera")
+    assert [(w.start, w.end, w.text) for w in words] == [(0.0, 0.4, "order"), (0.4, 0.9, "kahan")]
+    _audio, kwargs = model.calls[0]
+    assert kwargs == {"language": "hi", "word_timestamps": True, "initial_prompt": "mera"}
+
+
+def test_transcribe_pcm16_words_omits_empty_prompt():
+    import numpy as np
+
+    model = FakeModel(lambda: iter([]))
+    build_transcriber(model).transcribe_pcm16_words(np.zeros(4, dtype=np.int16).tobytes(), prompt="")
+    assert "initial_prompt" not in model.calls[0][1]

@@ -742,6 +742,10 @@ class _PCMTranscriptionAdapter:
         with self._lock:
             return self._transcriber.transcribe_pcm16(pcm_data)
 
+    def transcribe_words(self, pcm_data: bytes, prompt: str):
+        with self._lock:
+            return self._transcriber.transcribe_pcm16_words(pcm_data, prompt)
+
 
 def create_live_app(
     session_factory=None,
@@ -777,6 +781,9 @@ def create_live_app(
         detector = EndpointDetector(EndpointConfig(frame_ms=100))
         return StreamingSession(
             transcribe=adapter.transcribe,  # type: ignore[union-attr]
+            # word timestamps let long utterances drop committed audio (bounded decode cost)
+            transcribe_words=adapter.transcribe_words,  # type: ignore[union-attr]
+            trim_after_ms=10_000,
             step_ms=500,
             agreement=2,
             endpoint_detector=detector,

@@ -447,3 +447,93 @@ def test_streaming_session_measures_decode_time_by_default():
 
     metrics = next(event.metrics for event in events if event.type == "metrics")
     assert metrics.decode_ms == 25
+
+
+def _indexed_chunk(i: int) -> bytes:
+    # 100 ms of 16 kHz PCM16 whose first two bytes carry the chunk index
+    return i.to_bytes(2, "little") + b"\x00" * 3198
+
+
+def _timed_words_for(buffer: bytes):
+    """One word per 100 ms chunk in the buffer: "w<i>", timed relative to the buffer."""
+    from cscall.fusion import TimedWord
+
+    words = []
+    for k in range(len(buffer) // 3200):
+        i = int.from_bytes(buffer[k * 3200:k * 3200 + 2], "little")
+        words.append(TimedWord(k * 0.1, (k + 1) * 0.1, f" w{i}"))
+    return words
+
+
+def test_long_utterance_buffer_is_trimmed_at_committed_words_and_prompted():
+    calls = []
+
+    def transcribe_words(audio: bytes, prompt: str):
+        calls.append((len(audio), prompt))
+        return _timed_words_for(audio)
+
+    session = StreamingSession(
+        transcribe=None,
+        transcribe_words=transcribe_words,
+        trim_after_ms=500,
+        step_ms=200,
+        agreement=2,
+        endpoint_detector=EndpointDetector(
+            EndpointConfig(frame_ms=100, min_speech_ms=100, trailing_silence_ms=200)
+        ),
+        decode_ms=5,
+    )
+
+    events = []
+    for i in range(30):
+        events.extend(session.update(
+            AudioChunk(timestamp_ms=100 * (i + 1), duration_ms=100, data=_indexed_chunk(i), is_speech=True)))
+    for t in (3100, 3200, 3300):
+        events.extend(session.update(AudioChunk(timestamp_ms=t, duration_ms=100, data=b"", is_speech=False)))
+
+    finals = [e.text for e in events if e.type == "final"]
+    assert finals == [" ".join(f"w{i}" for i in range(30))]   # nothing lost or duplicated
+    # without trimming the last decodes would see 3 s of audio; trimming keeps it bounded
+    assert max(n for n, _ in calls) <= 10 * 3200
+    assert any("w0" in prompt for _, prompt in calls[1:])       # committed text is the prompt
+    metrics = next(e.metrics for e in events if e.type == "metrics")
+    assert metrics.audio_ms == 3000                             # RTF bookkeeping unaffected
+
+
+def test_short_utterance_is_not_trimmed():
+    calls = []
+
+    def transcribe_words(audio: bytes, prompt: str):
+        calls.append(len(audio))
+        return _timed_words_for(audio)
+
+    session = StreamingSession(
+        transcribe=None, transcribe_words=transcribe_words, trim_after_ms=10_000,
+        step_ms=200, agreement=2,
+        endpoint_detector=EndpointDetector(
+            EndpointConfig(frame_ms=100, min_speech_ms=100, trailing_silence_ms=200)),
+        decode_ms=5,
+    )
+    for i in range(6):
+        session.update(AudioChunk(timestamp_ms=100 * (i + 1), duration_ms=100, data=_indexed_chunk(i), is_speech=True))
+    assert calls == sorted(calls)          # buffer only grows
+
+
+def test_tail_survives_when_utterance_ends_right_after_a_trim():
+    # step == chunk size, so the last decode happens on the last speech chunk and the
+    # endpoint needs no final decode: the text after the trim must still be emitted
+    session = StreamingSession(
+        transcribe=None,
+        transcribe_words=lambda audio, prompt: _timed_words_for(audio),
+        trim_after_ms=300, step_ms=100, agreement=2,
+        endpoint_detector=EndpointDetector(
+            EndpointConfig(frame_ms=100, min_speech_ms=100, trailing_silence_ms=200)),
+        decode_ms=1,
+    )
+    events = []
+    for i in range(12):
+        events.extend(session.update(
+            AudioChunk(timestamp_ms=100 * (i + 1), duration_ms=100, data=_indexed_chunk(i), is_speech=True)))
+    for t in (1300, 1400, 1500):
+        events.extend(session.update(AudioChunk(timestamp_ms=t, duration_ms=100, data=b"", is_speech=False)))
+    assert [e.text for e in events if e.type == "final"] == [" ".join(f"w{i}" for i in range(12))]

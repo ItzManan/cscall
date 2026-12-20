@@ -66,6 +66,15 @@ class LocalAgreement:
         self._committed: list[_Word] = []
         self._unstable: list[_Word] = []
 
+    @property
+    def committed_count(self) -> int:
+        """Number of words committed so far (positions in the current hypotheses)."""
+        return len(self._committed)
+
+    @property
+    def unstable_text(self) -> str:
+        return _join(self._unstable)
+
     def update(self, hypothesis: str) -> AgreementUpdate:
         words = _words(hypothesis)
         if not words:

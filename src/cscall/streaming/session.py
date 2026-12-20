@@ -4,6 +4,8 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
+from cscall.fusion import TimedWord
+from cscall.normalize import normalize_text
 from cscall.streaming.endpointing import EndpointDetector
 from cscall.streaming.local_agreement import AgreementUpdate, LocalAgreement
 from cscall.streaming.metrics import MetricsTracker
@@ -26,18 +28,37 @@ class StreamingEvent:
 
 
 class StreamingSession:
+    """Re-decodes the current utterance buffer every step_ms and stabilises the text
+    with LocalAgreement.
+
+    With transcribe_words (audio, prompt) -> timed words, long utterances are bounded:
+    once the buffer exceeds trim_after_ms, audio up to the end of the last committed
+    word is dropped and the committed text is passed as the decoding prompt instead,
+    so each decode costs O(trim_after_ms) rather than O(utterance length).
+    """
+
     def __init__(
         self,
-        transcribe: Callable[[bytes], str],
+        transcribe: Callable[[bytes], str] | None,
         step_ms: int = 500,
         agreement: int = 2,
         endpoint_detector: EndpointDetector | None = None,
         decode_ms: int | Callable[[bytes], int] | None = None,
         clock: Callable[[], float] = time.perf_counter,
+        transcribe_words: Callable[[bytes, str], list[TimedWord]] | None = None,
+        trim_after_ms: int = 10_000,
+        prompt_chars: int = 200,
     ):
         if step_ms < 1:
             raise ValueError("step_ms must be at least 1")
-
+        if transcribe is None and transcribe_words is None:
+            raise ValueError("need transcribe or transcribe_words")
+        self._transcribe_words = transcribe_words
+        self._trim_after_ms = trim_after_ms
+        self._prompt_chars = prompt_chars
+        self._utterance_audio_ms = 0
+        self._last_words: list[TimedWord] = []
+        self._tail_after_trim = ""   # uncommitted text when the buffer was last trimmed
         self._transcribe = transcribe
         self._step_ms = step_ms
         self._decode_ms = decode_ms
@@ -66,6 +87,7 @@ class StreamingSession:
         if chunk.is_speech and (self._in_utterance or started):
             self._buffer.extend(chunk.data)
             self._buffer_ms += chunk.duration_ms
+            self._utterance_audio_ms += chunk.duration_ms
             self._audio_since_decode_ms += chunk.duration_ms
 
             if self._audio_since_decode_ms >= self._step_ms:
@@ -92,18 +114,24 @@ class StreamingSession:
         self._agreement = LocalAgreement(agreement=self._agreement_size)
         self._buffer.clear()
         self._buffer_ms = 0
+        self._utterance_audio_ms = 0
         self._audio_since_decode_ms = 0
         self._skip_next_decode = False
         self._in_utterance = True
         self._final_text = ""
         self._metrics.mark_utterance_start(timestamp_ms)
 
-    def _decode(self, timestamp_ms: int) -> tuple[list[StreamingEvent], int]:
+    def _decode(self, timestamp_ms: int, allow_trim: bool = True) -> tuple[list[StreamingEvent], int]:
         audio = bytes(self._buffer)
         decode_started_at = self._clock() if self._decode_ms is None else None
-        hypothesis = self._transcribe(audio)
+        if self._transcribe_words is not None:
+            prompt = self._final_text[-self._prompt_chars:]
+            self._last_words = _merge_punctuation(self._transcribe_words(audio, prompt))
+            hypothesis = " ".join(w.text.strip() for w in self._last_words)
+        else:
+            hypothesis = self._transcribe(audio)
         decode_ms = self._resolve_decode_ms(audio, decode_started_at)
-        unique_audio_ms = max(0, self._buffer_ms - self._metrics.snapshot().audio_ms)
+        unique_audio_ms = max(0, self._utterance_audio_ms - self._metrics.snapshot().audio_ms)
         self._metrics.add_decode(audio_ms=unique_audio_ms, decode_ms=decode_ms)
 
         update: AgreementUpdate = self._agreement.update(hypothesis)
@@ -133,20 +161,49 @@ class StreamingSession:
         if self._metrics.snapshot().rtf > 1:
             self._skip_next_decode = True
 
+        self._tail_after_trim = ""
+        if allow_trim:
+            self._maybe_trim()
         return events, decode_ms
+
+    def _maybe_trim(self) -> None:
+        """Drop audio up to the end of the last committed word once the buffer is long."""
+        n = self._agreement.committed_count
+        if (
+            self._transcribe_words is None
+            or self._buffer_ms <= self._trim_after_ms
+            or n == 0
+            or n > len(self._last_words)
+            or not self._buffer_ms
+        ):
+            return
+        cut_ms = min(self._buffer_ms, round(self._last_words[n - 1].end * 1000))
+        bytes_per_ms = len(self._buffer) / self._buffer_ms
+        cut_bytes = int(cut_ms * bytes_per_ms) // 2 * 2
+        if cut_bytes <= 0:
+            return
+        del self._buffer[:cut_bytes]
+        self._buffer_ms -= cut_ms
+        # the remaining audio starts after the committed words, so agreement restarts;
+        # committed text is kept in _final_text and fed back as the prompt; the
+        # uncommitted tail is remembered in case the utterance ends before the next decode
+        self._tail_after_trim = self._agreement.unstable_text
+        self._agreement = LocalAgreement(agreement=self._agreement_size)
+        self._last_words = []
 
     def _finalize(self, timestamp_ms: int) -> list[StreamingEvent]:
         events: list[StreamingEvent] = []
         final_decode_ms = 0
         if self._buffer and self._audio_since_decode_ms > 0:
-            decoded_events, final_decode_ms = self._decode(timestamp_ms)
+            decoded_events, final_decode_ms = self._decode(timestamp_ms, allow_trim=False)
             events.extend(decoded_events)
             self._audio_since_decode_ms = 0
 
         self._metrics.mark_endpoint(timestamp_ms)
         self._metrics.mark_final(timestamp_ms + final_decode_ms)
 
-        remaining_text = self._agreement.final_flush()
+        remaining_text = self._agreement.final_flush() or self._tail_after_trim
+        self._tail_after_trim = ""
         final_text = _append_text(self._final_text, remaining_text)
         if final_text:
             events.append(
@@ -167,6 +224,7 @@ class StreamingSession:
 
         self._buffer.clear()
         self._buffer_ms = 0
+        self._utterance_audio_ms = 0
         self._audio_since_decode_ms = 0
         self._skip_next_decode = False
         self._in_utterance = False
@@ -189,3 +247,16 @@ def _append_text(existing: str, addition: str) -> str:
     if not existing:
         return addition
     return f"{existing} {addition}"
+
+
+def _merge_punctuation(words: list[TimedWord]) -> list[TimedWord]:
+    """Fold punctuation-only timed words into the previous word, mirroring how
+    LocalAgreement tokenizes, so committed-word positions map onto timestamps."""
+    out: list[TimedWord] = []
+    for w in words:
+        if not normalize_text(w.text) and out:
+            prev = out[-1]
+            out[-1] = TimedWord(prev.start, max(prev.end, w.end), prev.text.strip() + w.text.strip())
+        elif normalize_text(w.text):
+            out.append(w)
+    return out
