@@ -37,3 +37,19 @@ def test_preprocessor_config_copied_so_mel_bins_match_the_base_model():
     cmd = build_convert_command("m", "o", "int8")
     i = cmd.index("--copy_files")
     assert "preprocessor_config.json" in cmd[i + 1:]
+
+
+def test_preprocessor_config_is_written_from_the_feature_extractor_when_missing(tmp_path):
+    # transformers v5 saves a processor as processor_config.json, so the CT2 converter's
+    # --copy_files preprocessor_config.json failed after B2's trainings finished.
+    import json
+
+    from cscall.finetune.export_ct2 import ensure_preprocessor_config
+
+    class FakeFeatureExtractor:
+        def to_dict(self):
+            return {"feature_size": 128, "sampling_rate": 16000}
+
+    assert ensure_preprocessor_config(tmp_path, FakeFeatureExtractor()) is True
+    assert json.loads((tmp_path / "preprocessor_config.json").read_text())["feature_size"] == 128
+    assert ensure_preprocessor_config(tmp_path, FakeFeatureExtractor()) is False   # kept if present

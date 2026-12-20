@@ -74,6 +74,18 @@ def find_trained_model(roots: Iterable[str | Path], fp: str) -> Optional[Path]:
     return None
 
 
+def find_merged_model(roots: Iterable[str | Path], fp: str) -> Optional[Path]:
+    """A merged HF model whose training fingerprint matches: training finished but the
+    CT2 export did not (B2: the converter failed after hours of training)."""
+    for d in _model_dirs(roots, fp):
+        m = d / "merged"
+        if (m / "config.json").is_file() and (
+            any(m.glob("*.safetensors")) or (m / "pytorch_model.bin").is_file()
+        ):
+            return m
+    return None
+
+
 def find_latest_checkpoint(roots: Iterable[str | Path], fp: str) -> Optional[Path]:
     """Highest-step trainer checkpoint under a matching model dir, else None."""
     best: tuple[int, Optional[Path]] = (-1, None)

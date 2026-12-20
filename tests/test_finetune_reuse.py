@@ -77,3 +77,17 @@ def test_find_hyps_reports_complete_and_partial(tmp_path):
 
     other_fp = eval_fingerprint(em, "small", {"device": "cpu"})
     assert find_hyps([tmp_path], "base", other_fp) == (None, False)
+
+
+def test_finished_training_whose_export_failed_is_found_by_its_merged_model(tmp_path):
+    # B2: training completed and the merged model was saved, then the CT2 export failed.
+    from cscall.finetune.reuse import find_merged_model
+
+    d = tmp_path / "out" / "model_turbo_wer"
+    write_train_fingerprint(d, "fp1", RECIPE)
+    (d / "merged").mkdir()
+    (d / "merged" / "config.json").write_text("{}")
+    assert find_merged_model([tmp_path], "fp1") is None          # no weights yet
+    (d / "merged" / "model.safetensors").write_bytes(b"x")
+    assert find_merged_model([tmp_path], "fp1") == d / "merged"
+    assert find_merged_model([tmp_path], "other") is None

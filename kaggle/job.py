@@ -14,6 +14,7 @@ Inputs (mounted read-only under /kaggle/input):
   * optional: earlier runs (kernel_sources) / artifact datasets. Fingerprinted models,
     checkpoints and eval outputs found there are reused (cscall.finetune.reuse):
       finished model for the same split + recipe -> skip training
+      merged model but no CT2 export (export failed) -> export only
       checkpoint for it                          -> resume training
       complete eval for same clips/model/decode  -> skip it; partial -> continue it
 
@@ -115,7 +116,7 @@ from cscall.finetune.jobspec import (  # noqa: E402  (pure)
     stream_cli_args, stream_spec, stream_variants, train_cli_args, training_recipe,
 )
 from cscall.finetune.reuse import (  # noqa: E402
-    eval_fingerprint, find_hyps, find_latest_checkpoint, find_trained_model,
+    eval_fingerprint, find_hyps, find_latest_checkpoint, find_merged_model, find_trained_model,
     train_fingerprint, write_hyps_meta, write_train_fingerprint,
 )
 
@@ -149,7 +150,8 @@ def decode_args(model_path: str) -> list[str]:
 
 
 def smoke() -> None:
-    """2-clip decode + 2-step training on 16 clips with the most demanding spec."""
+    """2-clip decode + 2-step training (incl. merge and CT2 export) on 16 clips with the
+    most demanding spec."""
     rows = (REPO / EVAL_M).read_text(encoding="utf-8").splitlines()[:2]
     smoke_m = SCRATCH / "smoke_2.jsonl"
     SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -163,7 +165,7 @@ def smoke() -> None:
         spec = max(X["trainings"], key=lambda t: len(t["args"]))["args"]
         cli = train_cli_args(spec, TRAIN_M, VAL_M, str(SCRATCH / "smoke_train"))
         sh([sys.executable, "-m", "cscall.finetune.train_lora", *cli,
-            "--limit", "16", "--max-steps", "2", "--skip-ct2"], "smoke.log")
+            "--limit", "16", "--max-steps", "2"], "smoke.log")  # export too: B2 failed there
         shutil.rmtree(SCRATCH / "smoke_train", ignore_errors=True)
 
 
@@ -194,6 +196,22 @@ def train(name: str, args: dict, model: dict):
         model["ct2"] = str(found)
         return f"reused trained model {found} (fp {fp})"
     model_dir = OUT / f"model_{name}"
+    merged = find_merged_model(INPUT_ROOTS, fp)
+    if merged:  # training finished in an earlier run but its export failed: export only
+        write_train_fingerprint(model_dir, fp, recipe)
+        hist = merged.parent / "train_history.json"
+        if hist.exists():
+            shutil.copy(hist, model_dir / "train_history.json")
+            shutil.copy(hist, OUT / f"train_history_{name}.json")
+        work = SCRATCH / f"merged_{name}"  # inputs are read-only; the export may add a file
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.copytree(merged, work)
+        sh([sys.executable, "-m", "cscall.finetune.export_ct2", "--merged", str(work),
+            "--out", str(model_dir / "ct2"), "--quantization", args.get("quantization", "float16"),
+            "--base-model", recipe["base_model"]], f"export_{name}.log")
+        shutil.rmtree(work, ignore_errors=True)
+        model["ct2"] = str(model_dir / "ct2")
+        return f"exported finished training from {merged} (fp {fp})"
     write_train_fingerprint(model_dir, fp, recipe)  # tag first: checkpoints become reusable
     cmd = [sys.executable, "-m", "cscall.finetune.train_lora",
            *train_cli_args(args, TRAIN_M, VAL_M, str(model_dir)), "--save-checkpoints"]

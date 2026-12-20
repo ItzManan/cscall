@@ -22,7 +22,7 @@ from transformers import (
 
 from cscall.finetune.config import FineTuneConfig
 from cscall.finetune.dataset import to_training_records
-from cscall.finetune.export_ct2 import build_convert_command
+from cscall.finetune.export_ct2 import build_convert_command, ensure_preprocessor_config
 from cscall.finetune.val_metrics import make_wer_metric
 from cscall.manifest import load_manifest
 
@@ -191,6 +191,7 @@ def train(args: argparse.Namespace) -> None:
     merged.generation_config.suppress_tokens = []
     merged.save_pretrained(merged_dir)
     processor.save_pretrained(merged_dir)
+    ensure_preprocessor_config(merged_dir, processor.feature_extractor)
     print(f"Merged model saved to {merged_dir}")
 
     if not args.skip_ct2:
