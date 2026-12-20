@@ -51,6 +51,7 @@ class StreamingSession:
         prompt_chars: int = 200,
         preroll_ms: int = 300,
         drop_words_after_audio: bool = False,
+        adaptive_step: bool = False,
     ):
         if step_ms < 1:
             raise ValueError("step_ms must be at least 1")
@@ -64,6 +65,10 @@ class StreamingSession:
         self._tail_after_trim = ""   # uncommitted text when the buffer was last trimmed
         self._transcribe = transcribe
         self._step_ms = step_ms
+        # live use: after a decode that took longer than step_ms, wait for at least that
+        # much new audio before the next one, so a slow device (CPU) never falls behind
+        self._adaptive_step = adaptive_step
+        self._next_gap_ms = step_ms
         self._decode_ms = decode_ms
         self._clock = clock
         self._endpoint_detector = endpoint_detector or EndpointDetector()
@@ -111,7 +116,13 @@ class StreamingSession:
             self._pause.clear()
             self._append_audio(chunk)
 
-            if self._audio_since_decode_ms >= self._step_ms:
+            if self._adaptive_step:
+                if self._audio_since_decode_ms >= self._next_gap_ms:
+                    decoded_events, decode_ms = self._decode(chunk.timestamp_ms)
+                    events.extend(decoded_events)
+                    self._audio_since_decode_ms = 0
+                    self._next_gap_ms = max(self._step_ms, decode_ms)
+            elif self._audio_since_decode_ms >= self._step_ms:
                 if self._skip_next_decode:
                     self._skip_next_decode = False
                     self._audio_since_decode_ms -= self._step_ms
@@ -148,6 +159,7 @@ class StreamingSession:
         self._buffer_ms = 0
         self._utterance_audio_ms = 0
         self._audio_since_decode_ms = 0
+        self._next_gap_ms = self._step_ms
         self._skip_next_decode = False
         self._in_utterance = True
         self._final_text = ""

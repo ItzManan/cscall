@@ -753,6 +753,9 @@ def create_live_app(
     device: str = "cpu",
     compute_type: str = "int8",
     language: str | None = None,
+    beam_size: int | None = None,
+    cpu_threads: int = 0,
+    step_ms: int = 500,
 ):
     try:
         from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -773,6 +776,8 @@ def create_live_app(
                     device=device,
                     compute_type=compute_type,
                     language=language,
+                    beam_size=beam_size,
+                    cpu_threads=cpu_threads,
                 )
                 adapter = _PCMTranscriptionAdapter(transcriber)
                 shared["transcriber"] = transcriber
@@ -784,9 +789,10 @@ def create_live_app(
             # word timestamps let long utterances drop committed audio (bounded decode cost)
             transcribe_words=adapter.transcribe_words,  # type: ignore[union-attr]
             trim_after_ms=10_000,
-            step_ms=500,
+            step_ms=step_ms,
             agreement=2,
             endpoint_detector=detector,
+            adaptive_step=True,
         )
 
     build_session = session_factory or default_session_factory
@@ -929,6 +935,9 @@ def run_live_server(
     device: str = "cpu",
     compute_type: str = "int8",
     language: str | None = None,
+    beam_size: int | None = None,
+    cpu_threads: int = 0,
+    step_ms: int = 500,
 ) -> None:
     import uvicorn
 
@@ -937,5 +946,8 @@ def run_live_server(
         device=device,
         compute_type=compute_type,
         language=language,
+        beam_size=beam_size,
+        cpu_threads=cpu_threads,
+        step_ms=step_ms,
     )
     uvicorn.run(app, host=host, port=port)

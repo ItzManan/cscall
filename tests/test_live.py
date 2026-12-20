@@ -151,13 +151,8 @@ def test_run_live_server_uses_default_model_options_and_uvicorn(monkeypatch):
     captured = {}
     app = object()
 
-    def fake_create_live_app(*, model, device, compute_type, language):
-        captured["create"] = {
-            "model": model,
-            "device": device,
-            "compute_type": compute_type,
-            "language": language,
-        }
+    def fake_create_live_app(**kwargs):
+        captured["create"] = kwargs
         return app
 
     fake_uvicorn = sys.modules.get("uvicorn")
@@ -180,6 +175,9 @@ def test_run_live_server_uses_default_model_options_and_uvicorn(monkeypatch):
         "device": "cpu",
         "compute_type": "int8",
         "language": None,
+        "beam_size": None,
+        "cpu_threads": 0,
+        "step_ms": 500,
     }
     assert captured["run"] == {"app": app, "host": "127.0.0.1", "port": 8000}
 
@@ -190,13 +188,8 @@ def test_run_live_server_forwards_custom_model_options(monkeypatch):
     captured = {}
     app = object()
 
-    def fake_create_live_app(*, model, device, compute_type, language):
-        captured["create"] = {
-            "model": model,
-            "device": device,
-            "compute_type": compute_type,
-            "language": language,
-        }
+    def fake_create_live_app(**kwargs):
+        captured["create"] = kwargs
         return app
 
     fake_uvicorn = sys.modules.get("uvicorn")
@@ -219,6 +212,9 @@ def test_run_live_server_forwards_custom_model_options(monkeypatch):
         device="cuda",
         compute_type="float16",
         language="hi",
+        beam_size=1,
+        cpu_threads=8,
+        step_ms=1000,
     )
 
     assert captured["create"] == {
@@ -226,6 +222,9 @@ def test_run_live_server_forwards_custom_model_options(monkeypatch):
         "device": "cuda",
         "compute_type": "float16",
         "language": "hi",
+        "beam_size": 1,
+        "cpu_threads": 8,
+        "step_ms": 1000,
     }
     assert captured["run"] == {"app": app, "host": "0.0.0.0", "port": 8123}
 

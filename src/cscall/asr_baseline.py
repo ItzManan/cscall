@@ -29,6 +29,7 @@ class WhisperTranscriber:
     """Wraps a faster-whisper model behind a transcribe(path) -> str callable."""
 
     _hallucination_silence_threshold: float | None = None
+    _beam_size: int | None = None  # None: faster-whisper's default (5)
 
     def __init__(
         self,
@@ -37,30 +38,41 @@ class WhisperTranscriber:
         compute_type: str = "int8",
         language: str | None = None,
         hallucination_silence_threshold: float | None = None,
+        beam_size: int | None = None,
+        cpu_threads: int = 0,
     ):
-        self._model = WhisperModel(model_size, device=device, compute_type=compute_type)
+        self._model = WhisperModel(
+            model_size, device=device, compute_type=compute_type, cpu_threads=cpu_threads
+        )
         self._language = language
+        self._beam_size = beam_size
         # faster-whisper: with word timestamps, skip silent stretches longer than this
         # (seconds) when a hallucination is detected. Used by the streaming word decodes.
         self._hallucination_silence_threshold = hallucination_silence_threshold
 
+    def _decode_kwargs(self) -> dict:
+        kwargs: dict = {"language": self._language}
+        if self._beam_size is not None:
+            kwargs["beam_size"] = self._beam_size
+        return kwargs
+
     def transcribe(self, audio_path: str) -> str:
         segments, _info = self._model.transcribe(
-            load_audio(audio_path), language=self._language
+            load_audio(audio_path), **self._decode_kwargs()
         )
         return " ".join(seg.text.strip() for seg in segments).strip()
 
     def transcribe_pcm16(self, pcm: bytes) -> str:
         """Transcribe raw 16 kHz mono 16-bit PCM (e.g. a live stream buffer) in memory."""
         audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
-        segments, _info = self._model.transcribe(audio, language=self._language)
+        segments, _info = self._model.transcribe(audio, **self._decode_kwargs())
         return " ".join(seg.text.strip() for seg in segments).strip()
 
     def transcribe_words(self, audio_path: str) -> list[TimedWord]:
         segments, _info = self._model.transcribe(
             audio_path,
-            language=self._language,
             word_timestamps=True,
+            **self._decode_kwargs(),
         )
         return _timed_words(segments)
 
@@ -68,7 +80,7 @@ class WhisperTranscriber:
         """Word-timed transcription of raw 16 kHz mono PCM16; prompt (e.g. text already
         committed in a stream) conditions the decoder on preceding context."""
         audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
-        kwargs: dict = {"language": self._language, "word_timestamps": True}
+        kwargs: dict = {**self._decode_kwargs(), "word_timestamps": True}
         if prompt:
             kwargs["initial_prompt"] = prompt
         if self._hallucination_silence_threshold is not None:

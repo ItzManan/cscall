@@ -141,6 +141,18 @@ def _add_live_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=_port_int, default=8000)
     _add_speaker_model_args(parser)
+    parser.add_argument(
+        "--beam-size", dest="beam_size", type=_positive_int, default=None,
+        help="decoder beam width (default: faster-whisper's 5); 1 = greedy, fastest",
+    )
+    parser.add_argument(
+        "--cpu-threads", dest="cpu_threads", type=_non_negative_int, default=0,
+        help="CTranslate2 CPU threads (0 = library default)",
+    )
+    parser.add_argument(
+        "--step-ms", dest="step_ms", type=_positive_int, default=500,
+        help="minimum audio between re-decodes; grows automatically when decoding is slow",
+    )
 
 
 def _iter_wav_chunks(
@@ -522,6 +534,9 @@ def main(argv: list[str] | None = None) -> None:
             device=args.device,
             compute_type=args.compute_type,
             language=args.language,
+            beam_size=args.beam_size,
+            cpu_threads=args.cpu_threads,
+            step_ms=args.step_ms,
         )
 
 

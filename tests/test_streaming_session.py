@@ -636,3 +636,30 @@ def test_words_timed_after_the_end_of_the_audio_can_be_dropped():
 
     assert run(drop=True) == "w0 w1 w2 w3 w4 w5"
     assert "ghost" in run(drop=False)   # default behaviour unchanged
+
+
+def test_streaming_session_adaptive_step_waits_for_as_much_audio_as_the_last_decode_took():
+    calls = []
+
+    def transcribe(audio: bytes) -> str:
+        calls.append(audio)
+        return "slow"
+
+    session = StreamingSession(
+        transcribe=transcribe,
+        step_ms=100,
+        agreement=2,
+        endpoint_detector=EndpointDetector(
+            EndpointConfig(frame_ms=100, min_speech_ms=100, trailing_silence_ms=200)
+        ),
+        decode_ms=300,  # every decode takes 3x the step
+        adaptive_step=True,
+    )
+
+    for i, data in enumerate(b"abcdefgh"):
+        session.update(
+            AudioChunk(timestamp_ms=(i + 1) * 100, duration_ms=100, data=bytes([data]), is_speech=True)
+        )
+
+    # first decode after one step, then only after 300 ms more audio each time
+    assert calls == [b"a", b"abcd", b"abcdefg"]

@@ -275,6 +275,12 @@ def test_main_live_forwards_run_live_server_arguments(monkeypatch):
             "float16",
             "--language",
             "hi",
+            "--beam-size",
+            "1",
+            "--cpu-threads",
+            "8",
+            "--step-ms",
+            "1000",
         ]
     )
 
@@ -285,6 +291,9 @@ def test_main_live_forwards_run_live_server_arguments(monkeypatch):
         "device": "cuda",
         "compute_type": "float16",
         "language": "hi",
+        "beam_size": 1,
+        "cpu_threads": 8,
+        "step_ms": 1000,
     }
 
 
