@@ -1,0 +1,13 @@
+{
+  "experiment": "phaseB2",
+  "steps": {
+    "install": "ok",
+    "smoke": "ok",
+    "train_es_wer": "exported finished training from /kaggle/input/notebooks/itzmanan/cscall-phaseb2/out/model_es_wer/merged (fp 13a0ec39b5267c47)",
+    "eval_es_wer": "ok",
+    "train_turbo_wer": "exported finished training from /kaggle/input/notebooks/itzmanan/cscall-phaseb2/out/model_turbo_wer/merged (fp a7c098b244d18191)",
+    "eval_turbo_wer": "ok"
+  },
+  "description": "Phase B2 on the speaker-held-out split: pick checkpoints by val WER instead of val loss (B1: loss and WER disagreed), on whisper-small and on whisper-large-v3-turbo (zero-shot 0.474, best on monolingual clips, wrong script on 101/555)",
+  "done": true
+}

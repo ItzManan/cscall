@@ -1,0 +1,18 @@
+code from extracted dataset
+experiment phaseB2: Phase B2 on the speaker-held-out split: pick checkpoints by val WER instead of val loss (B1: loss and WER disagreed), on whisper-small and on whisper-large-v3-turbo (zero-shot 0.474, best on monolingual clips, wrong script on 101/555)
+$ /usr/bin/python3 -m pip install -q -e .[finetune]
+$ /usr/bin/python3 -m pip uninstall -y -q torchao
+$ /usr/bin/python3 -m pip install -q nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+step install: ok
+$ /usr/bin/python3 -m cscall.cli baseline --manifest /kaggle/tmp/smoke_2.jsonl --model small --device cuda --compute-type float16
+$ /usr/bin/python3 -m cscall.finetune.train_lora --manifest data/manifests/holdout/train.jsonl --output-dir /kaggle/tmp/smoke_train --val-manifest data/manifests/holdout/val.jsonl --language auto --batch-size 4 --grad-accum 4 --quantization float16 --epochs 5 --early-stopping-patience 2 --base-model openai/whisper-large-v3-turbo --select-by wer --limit 16 --max-steps 2
+step smoke: ok
+$ /usr/bin/python3 -m cscall.finetune.export_ct2 --merged /kaggle/tmp/merged_es_wer --out /kaggle/working/out/model_es_wer/ct2 --quantization float16 --base-model openai/whisper-small
+step train_es_wer: exported finished training from /kaggle/input/notebooks/itzmanan/cscall-phaseb2/out/model_es_wer/merged (fp 13a0ec39b5267c47)
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/working/out/model_es_wer/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_es_wer.jsonl --resume
+step eval_es_wer: ok
+$ /usr/bin/python3 -m cscall.finetune.export_ct2 --merged /kaggle/tmp/merged_turbo_wer --out /kaggle/working/out/model_turbo_wer/ct2 --quantization float16 --base-model openai/whisper-large-v3-turbo
+step train_turbo_wer: exported finished training from /kaggle/input/notebooks/itzmanan/cscall-phaseb2/out/model_turbo_wer/merged (fp a7c098b244d18191)
+$ /usr/bin/python3 -m cscall.cli baseline --manifest data/manifests/holdout/eval.jsonl --model /kaggle/working/out/model_turbo_wer/ct2 --device cuda --compute-type float16 --group-by cs_bucket --hyps-out /kaggle/working/out/hyps_turbo_wer.jsonl --resume
+step eval_turbo_wer: ok
+DONE: {"install": "ok", "smoke": "ok", "train_es_wer": "exported finished training from /kaggle/input/notebooks/itzmanan/cscall-phaseb2/out/model_es_wer/merged (fp 13a0ec39b5267c47)", "eval_es_wer": "ok", "train_turbo_wer": "exported finished training from /kaggle/input/notebooks/itzmanan/cscall-phaseb2/out/model_turbo_wer/merged (fp a7c098b244d18191)", "eval_turbo_wer": "ok"}

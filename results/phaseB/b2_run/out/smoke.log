@@ -1,0 +1,120 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[eval] 2/2 clips (0 reused), 6s
+| Group | WER | CER | N |
+|---|---|---|---|
+| **overall** | 0.200 | 0.156 | 2 |
+
+JSON:
+{
+  "overall": {
+    "wer": 0.2,
+    "cer": 0.15625,
+    "n": 2
+  }
+}
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Config: {"base_model": "openai/whisper-large-v3-turbo", "language": "hi", "task": "transcribe", "lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "target_modules": ["q_proj", "v_proj"], "batch_size": 8, "grad_accum": 2, "learning_rate": 0.001, "num_epochs": 5.0, "warmup_steps": 50}
+
+Map:   0%|          | 0/16 [00:00<?, ? examples/s]
+Map:   6%|▋         | 1/16 [00:15<03:55, 15.68s/ examples]
+Map:  19%|█▉        | 3/16 [00:15<00:53,  4.14s/ examples]
+Map:  31%|███▏      | 5/16 [00:16<00:22,  2.05s/ examples]
+Map:  44%|████▍     | 7/16 [00:16<00:10,  1.21s/ examples]
+Map:  56%|█████▋    | 9/16 [00:16<00:05,  1.28 examples/s]
+Map:  69%|██████▉   | 11/16 [00:16<00:02,  1.86 examples/s]
+Map:  81%|████████▏ | 13/16 [00:16<00:01,  2.54 examples/s]
+Map:  94%|█████████▍| 15/16 [00:16<00:00,  3.40 examples/s]
+Map: 100%|██████████| 16/16 [00:17<00:00,  1.07s/ examples]
+
+Map:   0%|          | 0/16 [00:00<?, ? examples/s]
+Map:  12%|█▎        | 2/16 [00:00<00:01, 12.05 examples/s]
+Map:  25%|██▌       | 4/16 [00:00<00:00, 12.39 examples/s]
+Map:  38%|███▊      | 6/16 [00:00<00:00, 10.31 examples/s]
+Map:  50%|█████     | 8/16 [00:00<00:00, 11.67 examples/s]
+Map:  62%|██████▎   | 10/16 [00:00<00:00, 10.76 examples/s]
+Map:  75%|███████▌  | 12/16 [00:01<00:00, 12.00 examples/s]
+Map:  88%|████████▊ | 14/16 [00:01<00:00, 12.83 examples/s]
+Map: 100%|██████████| 16/16 [00:01<00:00, 10.90 examples/s]
+Map: 100%|██████████| 16/16 [00:01<00:00, 10.85 examples/s]
+
+Loading weights:   0%|          | 0/587 [00:00<?, ?it/s]
+Loading weights:   5%|▍         | 27/587 [00:00<00:02, 268.82it/s]
+Loading weights:  19%|█▊        | 109/587 [00:00<00:00, 586.91it/s]
+Loading weights:  29%|██▉       | 169/587 [00:00<00:00, 550.34it/s]
+Loading weights:  39%|███▉      | 229/587 [00:00<00:00, 548.29it/s]
+Loading weights:  50%|█████     | 294/587 [00:00<00:00, 582.91it/s]
+Loading weights:  60%|██████    | 353/587 [00:00<00:00, 557.71it/s]
+Loading weights:  72%|███████▏  | 424/587 [00:00<00:00, 579.81it/s]
+Loading weights:  82%|████████▏ | 484/587 [00:00<00:00, 573.01it/s]
+Loading weights:  93%|█████████▎| 545/587 [00:00<00:00, 581.65it/s]
+Loading weights: 100%|██████████| 587/587 [00:01<00:00, 574.76it/s]
+trainable params: 3,276,800 || all params: 812,154,880 || trainable%: 0.4035
+Training on cuda with 16 examples
+
+  0%|          | 0/2 [00:00<?, ?it/s]/usr/local/lib/python3.13/dist-packages/torch/autograd/function.py:596: UserWarning: Was asked to gather along dimension 0, but all input tensors were scalars; will instead unsqueeze and return a vector.
+  return super().apply(*args, **kwargs)  # type: ignore[misc]
+
+ 50%|█████     | 1/2 [00:29<00:29, 29.06s/it]
+                                             
+
+ 50%|█████     | 1/2 [00:29<00:29, 29.06s/it][transformers] Using custom `forced_decoder_ids` from the (generation) config. This is deprecated in favor of the `task` and `language` flags/config options.
+[transformers] Transcription using a multilingual Whisper will default to language detection followed by transcription instead of translation to English. This might be a breaking change for your use case. If you want to instead always translate your audio to English, make sure to pass `language='en'`. See https://github.com/huggingface/transformers/pull/28687 for more details.
+[transformers] Passing `generation_config` together with generation-related arguments=({'begin_suppress_tokens', 'suppress_tokens'}) is deprecated and will be removed in future versions. Please pass either a `generation_config` object OR all generation parameters explicitly, but not both.
+[transformers] The attention mask is not set with a batched input, and cannot be inferred from input because pad token is same as eos token. As a consequence, you may observe unexpected behavior. Please pass your input's `attention_mask` to obtain reliable results.
+{'loss': '6.908', 'grad_norm': '4.77', 'learning_rate': '0', 'epoch': '1'}
+
+
+  0%|          | 0/2 [00:00<?, ?it/s][A
+
+100%|██████████| 2/2 [00:16<00:00,  8.09s/it][A[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer WhisperTokenizer. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+
+                                             
+
+                                             
+[A
+ 50%|█████     | 1/2 [01:03<00:29, 29.06s/it]
+
+100%|██████████| 2/2 [00:16<00:00,  8.09s/it][A
+
+                                             [A/usr/local/lib/python3.13/dist-packages/torch/autograd/function.py:596: UserWarning: Was asked to gather along dimension 0, but all input tensors were scalars; will instead unsqueeze and return a vector.
+  return super().apply(*args, **kwargs)  # type: ignore[misc]
+
+100%|██████████| 2/2 [01:27<00:00, 46.46s/it]
+                                             
+
+100%|██████████| 2/2 [01:27<00:00, 46.46s/it]{'eval_loss': '1.256', 'eval_wer': '0.489', 'eval_runtime': '34.78', 'eval_samples_per_second': '0.46', 'eval_steps_per_second': '0.057', 'epoch': '1'}
+{'loss': '6.87', 'grad_norm': '4.948', 'learning_rate': '2e-05', 'epoch': '2'}
+
+
+  0%|          | 0/2 [00:00<?, ?it/s][A
+
+100%|██████████| 2/2 [00:15<00:00,  7.72s/it][A
+                                             
+
+                                             
+[A
+100%|██████████| 2/2 [02:01<00:00, 46.46s/it]
+
+100%|██████████| 2/2 [00:15<00:00,  7.72s/it][A
+
+                                             [A
+                                             
+
+100%|██████████| 2/2 [02:01<00:00, 46.46s/it]
+100%|██████████| 2/2 [02:02<00:00, 61.00s/it]
+{'eval_loss': '1.252', 'eval_wer': '0.489', 'eval_runtime': '33.93', 'eval_samples_per_second': '0.472', 'eval_steps_per_second': '0.059', 'epoch': '2'}
+{'train_runtime': '122', 'train_samples_per_second': '0.525', 'train_steps_per_second': '0.016', 'train_loss': '6.889', 'epoch': '2'}
+
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]
+Writing model shards: 100%|██████████| 1/1 [00:13<00:00, 13.62s/it]
+Writing model shards: 100%|██████████| 1/1 [00:13<00:00, 13.62s/it]
+
+Loading weights:   0%|          | 0/587 [00:00<?, ?it/s]
+Loading weights:  21%|██        | 124/587 [00:00<00:00, 1125.91it/s]
+Loading weights:  40%|████      | 237/587 [00:00<00:00, 1026.13it/s]
+Loading weights:  58%|█████▊    | 340/587 [00:00<00:00, 929.97it/s] 
+Loading weights:  74%|███████▍  | 434/587 [00:00<00:00, 921.10it/s]
+Loading weights:  90%|████████▉ | 527/587 [00:00<00:00, 908.82it/s]
+Loading weights: 100%|██████████| 587/587 [00:00<00:00, 942.46it/s]
+Merged model saved to /kaggle/tmp/smoke_train/merged
+Running: ct2-transformers-converter --model /kaggle/tmp/smoke_train/merged --output_dir /kaggle/tmp/smoke_train/ct2 --quantization float16 --copy_files tokenizer.json preprocessor_config.json --force

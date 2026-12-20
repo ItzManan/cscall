@@ -1,4 +1,4 @@
-"""Phase B1 analysis on the speaker- and sentence-held-out split (555 clips, 4 unseen speakers).
+"""Phase B analysis on the speaker- and sentence-held-out split (555 clips, 4 unseen speakers).
 
 Compares every model against the Phase A held-out model ("holdout", WER 0.251), with
 95% CIs from a paired clip bootstrap and a (coarse, 4-speaker) speaker bootstrap.
@@ -8,7 +8,8 @@ Inputs (all decoded with the same eval manifest, GPU fp16, language=None):
   results/phaseB/b1_run/out/hyps_{turbo,es,wide_es,wide_es_specaug}.jsonl
   results/phaseB/b1_run/out/train_history_*.json
 
-Usage: uv run python results/phaseB/analyze.py   -> writes results/phaseB/b1_report.md
+Usage: uv run python results/phaseB/analyze.py [ref] [report]
+  B1: holdout b1_report.md (default); B2: es b2_report.md
 """
 import importlib.util
 import json
@@ -31,6 +32,15 @@ SOURCES = {
     "es": HERE / "b1_run/out/hyps_es.jsonl",
     "wide_es": HERE / "b1_run/out/hyps_wide_es.jsonl",
     "wide_es_specaug": HERE / "b1_run/out/hyps_wide_es_specaug.jsonl",
+    "es_wer": HERE / "b2_run/out/hyps_es_wer.jsonl",
+    "turbo_wer": HERE / "b2_run/out/hyps_turbo_wer.jsonl",
+}
+HISTORIES = {
+    "es": HERE / "b1_run/out/train_history_es.json",
+    "wide_es": HERE / "b1_run/out/train_history_wide_es.json",
+    "wide_es_specaug": HERE / "b1_run/out/train_history_wide_es_specaug.json",
+    "es_wer": HERE / "b2_run/out/train_history_es_wer.json",
+    "turbo_wer": HERE / "b2_run/out/train_history_turbo_wer.json",
 }
 DESCR = {
     "base": "whisper-small, zero-shot",
@@ -39,8 +49,14 @@ DESCR = {
     "es": "same LoRA, up to 6 epochs, best checkpoint by val loss",
     "wide_es": "LoRA on q,k,v,out,fc1,fc2; lr 5e-4; best by val loss",
     "wide_es_specaug": "wide_es + SpecAugment",
+    "es_wer": "es, but best checkpoint (and early stopping) by val WER",
+    "turbo_wer": "es_wer recipe on whisper-large-v3-turbo (batch 4 x accum 4)",
 }
-REF = "holdout"
+import sys
+
+# usage: analyze.py [reference model] [report name]; B1 report: holdout / b1_report.md
+REF = sys.argv[1] if len(sys.argv) > 1 else "holdout"
+REPORT = sys.argv[2] if len(sys.argv) > 2 else "b1_report.md"
 N_BOOT = 1000
 
 
@@ -85,13 +101,15 @@ def main() -> None:
     out += [f"| {m} | {DESCR[m]} |" for m in names]
 
     out += ["\n## Training (val = kept speakers' val clips, disjoint in sentence from train and eval)\n",
-            "| run | val loss by epoch | best epoch | epochs run | train time |", "|---|---|---|---|---|"]
-    for m in ("es", "wide_es", "wide_es_specaug"):
-        h = json.loads((HERE / f"b1_run/out/train_history_{m}.json").read_text(encoding="utf-8"))
-        losses = [(round(r["epoch"]), r["eval_loss"]) for r in h["log_history"] if "eval_loss" in r]
-        best = min(losses, key=lambda x: x[1])
+            "| run | selected by | val metric by epoch | best epoch | epochs run | train time |",
+            "|---|---|---|---|---|---|"]
+    for m, path in HISTORIES.items():
+        h = json.loads(path.read_text(encoding="utf-8"))
+        key = "eval_wer" if any("eval_wer" in r for r in h["log_history"]) else "eval_loss"
+        vals = [(round(r["epoch"]), r[key]) for r in h["log_history"] if key in r]
+        best = min(vals, key=lambda x: x[1])
         rt = next(r["train_runtime"] for r in h["log_history"] if "train_runtime" in r)
-        out.append(f"| {m} | " + ", ".join(f"{l:.3f}" for _, l in losses) +
+        out.append(f"| {m} | {key[5:]} | " + ", ".join(f"{v:.3f}" for _, v in vals) +
                    f" | {best[0]} ({best[1]:.3f}) | {h['epochs_run']:.0f} | {rt / 60:.0f} min |")
 
     subsets = {"all": ids}
@@ -127,7 +145,7 @@ def main() -> None:
         out.append(f"| {m} | " + " | ".join(str(c.get(k, 0)) for k in keys) + " |")
 
     report = "\n".join(out) + "\n"
-    (HERE / "b1_report.md").write_text(report, encoding="utf-8")
+    (HERE / REPORT).write_text(report, encoding="utf-8")
     print(report)
 
 
