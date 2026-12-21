@@ -1,0 +1,21 @@
+{
+  "description": "Phase D1: turbo_wer recipe with the <|hi|> language token in training (B2 trained without one but decoded with one) and more speech: + HiACC children (20 speakers), and + MUCS 2021 tutorials on top. First, B2's turbo_wer decoded with language=hi, to separate the decode setting from the training changes",
+  "train_manifest": "data/manifests/holdout/train_children.jsonl",
+  "val_manifest": "data/manifests/holdout/val.jsonl",
+  "eval_manifest": "data/manifests/holdout/eval.jsonl",
+  "decode": {"device": "cuda", "compute_type": "float16", "language": "hi"},
+  "prepare": [["scripts/add_mucs.py", "--base", "data/manifests/holdout/train_children.jsonl",
+               "--exclude", "data/manifests/holdout/eval.jsonl", "data/manifests/holdout/val.jsonl",
+               "--max-clips", "2000", "--audio-dir", "{scratch}/mucs", "--out", "{scratch}/train_children_mucs.jsonl"]],
+  "zero_shot": [{"name": "turbo_wer_hi", "model": "/kaggle/input/notebooks/itzmanan/cscall-phaseb2-export/out/model_turbo_wer/ct2"}],
+  "parallel": true,
+  "trainings": [
+    {"name": "turbo_child", "args": {"language": "hi", "batch_size": 2, "grad_accum": 8, "quantization": "float16",
+                                     "use_val": true, "num_epochs": 5, "early_stopping_patience": 2, "select_by": "wer",
+                                     "base_model": "openai/whisper-large-v3-turbo", "no_grad_checkpointing": true}},
+    {"name": "turbo_child_mucs", "train_manifest": "{scratch}/train_children_mucs.jsonl",
+     "args": {"language": "hi", "batch_size": 2, "grad_accum": 8, "quantization": "float16",
+              "use_val": true, "num_epochs": 4, "early_stopping_patience": 2, "select_by": "wer",
+              "base_model": "openai/whisper-large-v3-turbo", "no_grad_checkpointing": true}}
+  ]
+}

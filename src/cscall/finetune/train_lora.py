@@ -111,6 +111,9 @@ def train(args: argparse.Namespace) -> None:
     model = WhisperForConditionalGeneration.from_pretrained(cfg.base_model, dtype=torch.float32)
     model.config.forced_decoder_ids = None
     model.generation_config.suppress_tokens = []
+    if "language" in processor_kwargs:  # val WER must be decoded with the prompt trained on
+        model.generation_config.language = args.language
+        model.generation_config.task = cfg.task
     model.config.use_cache = False
     if args.spec_augment:
         # Whisper's built-in SpecAugment (train mode only): time + frequency masking.
@@ -140,7 +143,7 @@ def train(args: argparse.Namespace) -> None:
         max_steps=args.max_steps,
         warmup_steps=cfg.warmup_steps,
         fp16=device == "cuda",
-        gradient_checkpointing=True,
+        gradient_checkpointing=not args.no_grad_checkpointing,
         # selecting by WER means decoding the val set every epoch
         predict_with_generate=by_wer,
         generation_max_length=225,
@@ -207,6 +210,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--language", default="hi")
+    parser.add_argument("--no-grad-checkpointing", action="store_true",
+                        help="faster, needs more GPU memory (turbo on 16 GB: batch 2)")
     parser.add_argument("--max-steps", type=int, default=-1)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--quantization", default="int8")

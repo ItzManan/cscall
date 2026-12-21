@@ -7,6 +7,9 @@ Runs kaggle/experiments/<EXPERIMENT>.json:
   * per entry: "streaming": true (or {"step_ms": ...}, or a list of tagged variants) adds an eval that replays each clip
     through the live streaming pipeline (hyps_<name>_stream.jsonl, with per-clip latency);
     "offline": false skips the offline eval
+  * prepare: commands run first (e.g. build a manifest); {scratch} is replaced
+  * a training may name its own "train_manifest"
+  * parallel: true runs each training (with its evals) on its own GPU at the same time
 
 Inputs (mounted read-only under /kaggle/input):
   * itzmanan/cscall       - HiACC audio under data/raw/hiacc
@@ -32,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 import traceback
 from pathlib import Path
 
@@ -46,6 +50,8 @@ INPUT_ROOTS = ["/kaggle/input"]
 OUT.mkdir(parents=True, exist_ok=True)
 STATUS: dict = {"experiment": EXPERIMENT, "steps": {}}
 ENV = dict(os.environ)
+GPU = threading.local()   # .id: the GPU this thread's subprocesses may see
+STATUS_LOCK = threading.Lock()
 
 
 def log(msg: str) -> None:
@@ -55,13 +61,16 @@ def log(msg: str) -> None:
 
 
 def save_status() -> None:
-    (OUT / "status.json").write_text(json.dumps(STATUS, indent=2) + "\n", encoding="utf-8")
+    with STATUS_LOCK:
+        (OUT / "status.json").write_text(json.dumps(STATUS, indent=2) + "\n", encoding="utf-8")
 
 
 def sh(cmd: list[str], logfile: str) -> None:
     log("$ " + " ".join(cmd))
+    gpu = getattr(GPU, "id", None)
+    env = ENV if gpu is None else {**ENV, "CUDA_VISIBLE_DEVICES": str(gpu)}
     with open(OUT / logfile, "a", encoding="utf-8") as fh:
-        p = subprocess.Popen(cmd, cwd=REPO, env=ENV, stdout=subprocess.PIPE,
+        p = subprocess.Popen(cmd, cwd=REPO, env=env, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True)
         for line in p.stdout:
             sys.stdout.write(line)
@@ -187,9 +196,9 @@ def evaluate(name: str, model_path: str, model_id: str, streaming: dict | None =
     return f"resumed from {prev}" if prev else None
 
 
-def train(name: str, args: dict, model: dict):
+def train(name: str, args: dict, model: dict, train_m: str = TRAIN_M):
     recipe = training_recipe(args, REPO / VAL_M if VAL_M else None)
-    fp = train_fingerprint(REPO / TRAIN_M, recipe)
+    fp = train_fingerprint(REPO / train_m, recipe)
     model["fingerprint"] = fp
     found = find_trained_model(INPUT_ROOTS, fp)
     if found:
@@ -214,7 +223,7 @@ def train(name: str, args: dict, model: dict):
         return f"exported finished training from {merged} (fp {fp})"
     write_train_fingerprint(model_dir, fp, recipe)  # tag first: checkpoints become reusable
     cmd = [sys.executable, "-m", "cscall.finetune.train_lora",
-           *train_cli_args(args, TRAIN_M, VAL_M, str(model_dir)), "--save-checkpoints"]
+           *train_cli_args(args, train_m, VAL_M, str(model_dir)), "--save-checkpoints"]
     ck = find_latest_checkpoint(INPUT_ROOTS, fp)
     if ck:
         cmd += ["--resume-from-checkpoint", str(ck)]
@@ -239,13 +248,32 @@ def evals(entry: dict, model_path, model_id) -> None:
 
 
 # ---------------------------------------------------------------- run
-if step("install", install) and step("smoke", smoke):
+def prepare() -> None:
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    for cmd in X.get("prepare", []):
+        sh([sys.executable, *(c.replace("{scratch}", str(SCRATCH)) for c in cmd)], "prepare.log")
+
+
+def train_and_eval(t: dict, gpu: int | None = None) -> None:
+    GPU.id = gpu
+    model: dict = {}
+    if step(f"train_{t['name']}",
+            lambda: train(t["name"], t["args"], model, t.get("train_manifest", TRAIN_M).replace("{scratch}", str(SCRATCH)))):
+        evals(t, lambda: model["ct2"], lambda: f"trained:{model['fingerprint']}")
+
+
+if step("install", install) and step("prepare", prepare) and step("smoke", smoke):
     for z in X.get("zero_shot", []):
         evals(z, lambda z=z: z["model"], lambda z=z: z["model"])
-    for t in X.get("trainings", []):
-        model: dict = {}
-        if step(f"train_{t['name']}", lambda t=t, model=model: train(t["name"], t["args"], model)):
-            evals(t, lambda model=model: model["ct2"], lambda model=model: f"trained:{model['fingerprint']}")
+    if X.get("parallel"):
+        threads = [threading.Thread(target=train_and_eval, args=(t, i)) for i, t in enumerate(X.get("trainings", []))]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+    else:
+        for t in X.get("trainings", []):
+            train_and_eval(t)
 for f in ("split_info.json",):
     src = REPO / Path(EVAL_M).parent / f
     if src.exists():

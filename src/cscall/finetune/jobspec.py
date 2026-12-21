@@ -30,6 +30,7 @@ _FLAGS = {
     "spec_augment": "--spec-augment",
     "base_model": "--base-model",
     "select_by": "--select-by",
+    "no_grad_checkpointing": "--no-grad-checkpointing",
 }
 _NON_FLAG = {"use_val"}
 
