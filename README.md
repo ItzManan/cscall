@@ -190,3 +190,10 @@ Build and run the CPU Docker image:
 docker build -t cscall .
 docker run --rm -p 8000:8000 cscall
 ```
+
+## Data credits
+
+- **HiACC: Hinglish adult & children code-switched corpus**, Singh, Singh & Kadyan, *Data in Brief* (2025),
+  [doi:10.1016/j.dib.2025.111886](https://doi.org/10.1016/j.dib.2025.111886), CC BY-NC 4.0 (non-commercial).
+  Reference transcripts in `results/**/hyps_*.jsonl` come from it, normalised or quoted for evaluation.
+- **MUCS 2021 Hindi-English** tutorials ([OpenSLR 104](https://openslr.org/104/)), used for training in Phase D.

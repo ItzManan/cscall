@@ -1,0 +1,15 @@
+{
+  "experiment": "phaseD1",
+  "steps": {
+    "install": "ok",
+    "prepare": "ok",
+    "smoke": "ok",
+    "eval_turbo_wer_hi": "ok",
+    "train_turbo_child": "trained fp 0252b2dacc9a557b",
+    "eval_turbo_child": "ok",
+    "train_turbo_child_mucs": "trained fp 5fb373f02c608ac6",
+    "eval_turbo_child_mucs": "ok"
+  },
+  "description": "Phase D1: turbo_wer recipe with the <|hi|> language token in training (B2 trained without one but decoded with one) and more speech: + HiACC children (20 speakers), and + MUCS 2021 tutorials on top. First, B2's turbo_wer decoded with language=hi, to separate the decode setting from the training changes",
+  "done": true
+}
